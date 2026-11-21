@@ -525,7 +525,8 @@ class IntegrationTests(unittest.TestCase):
                 soup = BeautifulSoup(page.read_text(encoding="utf-8"), "html.parser")
                 hexagon = soup.select_one("nav.hex-map")
                 if node.key == "Overall-Performance":
-                    self.assertIsNone(hexagon)
+                    # The dashboard page keeps its hexagon in the hero and also links each pillar from a card.
+                    self.assertIsNotNone(soup.select_one("header.op-hero nav.hex-map"))
                     cards = soup.select(".op-pillar-card")
                     self.assertEqual(len(cards), 6)
                     self.assertEqual(
@@ -534,12 +535,10 @@ class IntegrationTests(unittest.TestCase):
                     )
                     mm_links = [
                         local_target(self.site, page, a["href"])
-                        for a in soup.select("header.op-hero a[href]")
+                        for a in soup.select("header.op-hero .toolbar a[href]")
                         if "Mental-Map" in a["href"]
                     ]
                     self.assertEqual(mm_links, [((self.site / "Mental-Map/index.html").resolve(), atlas.anchor(node))])
-                    self.assertIn(atlas.anchor(node), page_index(self.site / "Mental-Map/index.html", cache).ids)
-                    continue
                 outer = hexagon.select("a.hex-node:not(.node-mental-map)")
                 self.assertEqual({a["data-topic"] for a in outer}, positions)
                 self.assertEqual([local_target(self.site, page, a["href"])[0] for a in outer],

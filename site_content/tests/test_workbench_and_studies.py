@@ -320,7 +320,7 @@ class StudiesTests(unittest.TestCase):
 
 
 class OverallPerformanceSmashAndGeminiTests(unittest.TestCase):
-    def test_overall_performance_replaces_hexagon_only_on_first_layer(self):
+    def test_overall_performance_dashboard_keeps_its_hexagon_and_links_every_destination(self):
         from site_content.athletics import load_athletics
         from site_content.atlas import NODES
         from site_content.atlas_views import branch_body
@@ -337,11 +337,40 @@ class OverallPerformanceSmashAndGeminiTests(unittest.TestCase):
 
         op_html = overall_performance_body(perf, {})
         op_soup = BeautifulSoup(op_html, "html.parser")
-        self.assertIsNone(op_soup.select_one(".hex-map"), "Hexagon must be replaced on Overall-Performance/index.html only")
+        hexagon = op_soup.select_one("header.op-hero nav.hex-map")
+        self.assertIsNotNone(hexagon, "The six-pillar hexagon sits in the dashboard hero")
+        self.assertEqual([a["href"] for a in hexagon.select("a.hex-node:not(.node-mental-map)")],
+                         [f"../{child.url}" for child in NODES["Overall-Performance"].children])
+        self.assertEqual(len(op_soup.select(".hex-map")), 1)
         self.assertEqual(len(op_soup.select(".op-pillar-card")), 6)
         self.assertEqual(len(op_soup.select(".op-leaf-chip")), 36)
         ids = [tag["id"] for tag in op_soup.find_all(id=True)]
         self.assertEqual(len(ids), len(set(ids)))
+
+        # Each chart is a real SVG: a numeric viewBox, drawn shapes, labelled, and no markup leaking into the text.
+        charts = op_soup.select("svg.sports-chart")
+        self.assertEqual(len(charts), 3)
+        for svg in charts:
+            self.assertRegex(svg["viewbox"], r"^0 0 900 \d+$")
+            self.assertTrue(svg.find_all(["rect", "circle", "polygon", "path"]))
+            for ref in svg["aria-labelledby"].split():
+                self.assertIn(ref, ids)
+        visible = op_soup.get_text()
+        for leaked in ('class="', "viewBox", "aria-labelledby"):
+            self.assertNotIn(leaked, visible)
+        self.assertFalse(re.search(r"\b(?:nan|inf|None)\b", visible))
+
+        # A pillar without a log has no score, says so, and stays out of the index.
+        finances = perf["pillars"][0]
+        self.assertIsNone(finances["score"])
+        scored = [p["score"] for p in perf["pillars"] if p["score"] is not None]
+        self.assertEqual(perf["scoredPillars"], len(scored))
+        self.assertAlmostEqual(perf["overallIndex"], sum(scored) / len(scored), places=1)
+        self.assertIn("No score yet", op_soup.select_one('.op-pillar-card[data-op-pillar="finances"]').get_text())
+        # Weekly hours are only drawn as logged where a log measures them; the targets cover the whole week.
+        self.assertEqual([row["category"] for row in perf["weeklyHours"] if row["hours"] is not None], ["Sleep & Nightly Recovery"])
+        self.assertEqual(sum(row["target"] for row in perf["weeklyHours"]), 168)
+        self.assertEqual(len(op_soup.select("svg.sports-chart rect.athletics-bar")), 1)
 
         # Verify 2nd-layer pages under Overall Performance and Sports & Entertainment/Gaming still retain their hexagons
         for branch_key in ("Overall-Performance/Finances", "Overall-Performance/Time", "Sports-and-Entertainment/Gaming"):

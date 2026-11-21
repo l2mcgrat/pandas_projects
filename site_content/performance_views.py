@@ -1,7 +1,7 @@
 """Holistic Human Performance Dashboard for Overall-Performance/index.html (1st Layer).
 
-Replaces the hexagonal navigation layout on Overall-Performance/index.html ONLY, turning
-the 1st-layer landing page into an interactive command center that synthesizes live
+Turns the 1st-layer landing page into a dashboard: the six-pillar hexagon stays in the
+hero, and below it the page synthesizes live
 Athletics, Health, Sleep, Diet, Coin-Flip, REABS, and Cognitive Daily Tracker telemetry
 alongside brainstormed placeholder frameworks for Finances, Stability, and Time, with
 direct hyperlinked controls to all 6 2nd-layer topics and 36 3rd-layer destinations.
@@ -16,8 +16,9 @@ from pathlib import Path
 from statistics import mean, pstdev
 from typing import Any
 
-from .athletics_views import _chart, _downloads, _e, _metrics, _num, _section
+from .athletics_views import _chart, _day, _downloads, _e, _metrics, _num, _section
 from .atlas import NODES, anchor
+from .atlas_views import hex_map
 from .coin_flip import mario_coin_floating_badge_html
 from .icons import icon_svg
 
@@ -305,7 +306,9 @@ def load_human_performance(
     composure_10 = round((det_avg + social_avg + (10.0 - irrit_avg) + diet_prec_avg) / 4.0, 2)
     stability_score = round(min(94.0, composure_10 * 9.2 + max(0.0, 8.0 - sleep_sd * 4.0)))
     time_score = round(min(92.0, focus_avg * 8.6 + min(14.0, reabs_done * 3.0 + total_workouts * 0.25)))
-    finances_score = 70  # Neutral benchmark baseline until Finances_Log.txt is connected
+    finances_score = None  # No finance log exists yet: unscored, and left out of the index.
+    deficit = int(diet_sum["averageDeficit"])  # positive = eating below expenditure
+    diet_balance = f"{abs(deficit)} kcal/day {'deficit' if deficit >= 0 else 'surplus'}"
 
     pillars = [
         {
@@ -342,7 +345,7 @@ def load_human_performance(
             "score": time_score,
             "maturity": "Hybrid Telemetry + Placeholders",
             "badgeTone": "warn",
-            "primaryKpi": f"{focus_avg:.1f} / 10 focus · 168 h/wk",
+            "primaryKpi": f"{focus_avg:.1f} / 10 focus",
             "secondaryKpi": f"{reabs_hours:.1f} h REABS logged · {total_workouts} training blocks",
             "summary": "168-hour weekly allocation ledger, deep-work focus blocks, weekly rhythm, screen-friction control, and recovery.",
             "liveCount": 2,
@@ -381,31 +384,36 @@ def load_human_performance(
             "score": health_score,
             "maturity": "Live Telemetry",
             "badgeTone": "up",
-            "primaryKpi": f"{avg_sleep:.2f} h/night · {diet_sum['averageDeficit']:+d} kcal/d",
+            "primaryKpi": f"{avg_sleep:.2f} h/night · {diet_balance}",
             "secondaryKpi": f"{sleep_sum['nights']} nights ({sleep_sum['dreams']} dreams) · {diet_sum['days']} diet days",
             "summary": "Live Sleep & Dream journal and Diet & Calorie deficit ledger paired with mentality and recovery analytics.",
             "liveCount": 2,
         },
     ]
 
-    overall_index = round(mean(p["score"] for p in pillars), 1)
-    pillar_spread = round(pstdev(p["score"] for p in pillars), 1)
+    scores = [p["score"] for p in pillars if p["score"] is not None]
+    overall_index = round(mean(scores), 1)
+    pillar_spread = round(pstdev(scores), 1)
 
+    # "hours" is None until a log measures it; targets are placeholders that add up to 168 h.
     weekly_hours = [
-        {"category": "Sleep & Nightly Recovery", "hours": round(avg_sleep * 7.0, 1), "target": 56.0, "color": "#8fe0a8", "pillar": "Health"},
-        {"category": "Engineering, Career & Research", "hours": 42.0, "target": 40.0, "color": "#69d4cf", "pillar": "Finances / Career"},
-        {"category": "Deep Study, Coding & Mental Map", "hours": 14.5, "target": 15.0, "color": "#5ec2f7", "pillar": "Memory / Time"},
-        {"category": "Social, Creative (Rap) & Leisure", "hours": 24.0, "target": 24.0, "color": "#a78bfa", "pillar": "Stability"},
-        {"category": "Athletics (Lift, Run, Swim)", "hours": 8.5, "target": 9.0, "color": "#f7ab65", "pillar": "Athletics"},
-        {"category": "REABS, Meals, Commute & Buffer", "hours": round(max(4.0, 168.0 - (round(avg_sleep * 7.0, 1) + 42.0 + 14.5 + 24.0 + 8.5)), 1), "target": 24.0, "color": "#ffd166", "pillar": "Time / Stability"},
+        {"category": "Sleep & Nightly Recovery", "hours": round(avg_sleep * 7.0, 1), "target": 56.0, "pillar": "Health"},
+        {"category": "Engineering, Career & Research", "hours": None, "target": 40.0, "pillar": "Finances / Career"},
+        {"category": "Deep Study, Coding & Mental Map", "hours": None, "target": 15.0, "pillar": "Memory / Time"},
+        {"category": "Social, Creative (Rap) & Leisure", "hours": None, "target": 24.0, "pillar": "Stability"},
+        {"category": "Athletics (Lift, Run, Swim)", "hours": None, "target": 9.0, "pillar": "Athletics"},
+        {"category": "REABS, Meals, Commute & Buffer", "hours": None, "target": 24.0, "pillar": "Time / Stability"},
     ]
 
     return {
         "overallIndex": overall_index,
         "pillarSpread": pillar_spread,
+        "scoredPillars": len(scores),
         "totalWorkouts": total_workouts,
         "avgSleepHours": avg_sleep,
         "sleepStdHours": sleep_sd,
+        "sleepNights": sleep_sum["nights"],
+        "dietBalance": diet_balance,
         "avgDeficitKcal": diet_sum["averageDeficit"],
         "focusAvg": focus_avg,
         "cognitiveBandwidthAvg": cog_bw_avg,
@@ -450,170 +458,168 @@ def performance_rows(perf: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
     }
 
 
+def _short_date(iso: str) -> str:
+    try:
+        return _day(iso)
+    except ValueError:
+        return iso
+
+
+def _checkin_span(tracker: list[dict[str, Any]]) -> str:
+    """'May 28 – Jun 3, 2026' for the logged check-ins."""
+    dates = sorted(row["date"] for row in tracker)
+    if not dates:
+        return ""
+    first, last = dates[0], dates[-1]
+    span = _short_date(first) if first == last else f"{_short_date(first)} – {_short_date(last)}"
+    return f"{span}, {last[:4]}"
+
+
 def _radar_svg(pillars: list[dict[str, Any]], overall_index: float) -> str:
-    cx, cy, max_r = 250.0, 182.0, 126.0
+    cx, cy, max_r = 250.0, 190.0, 120.0
     n = len(pillars)
+
+    def point(i: int, radius: float) -> tuple[float, float]:
+        angle = -math.pi / 2 + i * 2 * math.pi / n
+        return cx + radius * math.cos(angle), cy + radius * math.sin(angle)
+
     parts: list[str] = []
-    for ring_pct in (25, 50, 75, 100):
-        r = (ring_pct / 100.0) * max_r
-        pts = " ".join(
-            f"{cx + r * math.cos(-math.pi / 2 + i * 2 * math.pi / n):.1f},{cy + r * math.sin(-math.pi / 2 + i * 2 * math.pi / n):.1f}"
-            for i in range(n)
-        )
-        stroke = "#f7ab6588" if ring_pct == 75 else "#ffffff1f"
-        dash = ' stroke-dasharray="5 3"' if ring_pct == 75 else ""
-        parts.append(f'<polygon points="{pts}" fill="none" stroke="{stroke}" stroke-width="1.3"{dash}/>')
-        parts.append(f'<text x="{cx + 4:.1f}" y="{cy - r + 11:.1f}" font-size="9.5" fill="#9aa3bf">{ring_pct} pts</text>')
+    for ring in (25, 50, 75, 100):
+        radius = ring / 100.0 * max_r
+        pts = " ".join("{:.1f},{:.1f}".format(*point(i, radius)) for i in range(n))
+        stroke = 'stroke="#f7ab6588" stroke-dasharray="5 3"' if ring == 75 else 'stroke="#ffffff1f"'
+        parts.append(f'<polygon points="{pts}" fill="none" stroke-width="1.3" {stroke}/>'
+                     f'<text x="{cx + 5:.1f}" y="{cy - radius + 13:.1f}">{ring}</text>')
 
-    poly_pts = []
+    scored: list[tuple[float, float, dict[str, Any]]] = []
     for i, p in enumerate(pillars):
-        ang = -math.pi / 2 + i * 2 * math.pi / n
-        x_end = cx + max_r * math.cos(ang)
-        y_end = cy + max_r * math.sin(ang)
-        x_lbl = cx + (max_r + 30.0) * math.cos(ang)
-        y_lbl = cy + (max_r + 20.0) * math.sin(ang)
-        parts.append(
-            f'<line x1="{cx:.1f}" y1="{cy:.1f}" x2="{x_end:.1f}" y2="{y_end:.1f}" stroke="#ffffff26"/>'
-            f'<text x="{x_lbl:.1f}" y="{y_lbl + 4:.1f}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#eeeef7">{_e(p["title"])} ({p["score"]})</text>'
-        )
-        r_val = (p["score"] / 100.0) * max_r
-        px = cx + r_val * math.cos(ang)
-        py = cy + r_val * math.sin(ang)
-        poly_pts.append((px, py, p))
+        x_end, y_end = point(i, max_r)
+        side = x_end - cx
+        text_anchor, dx = ("start", 9) if side > 1 else ("end", -9) if side < -1 else ("middle", 0)
+        dy = 4 if dx else (-10 if y_end < cy else 18)
+        has_score = p["score"] is not None
+        label = f'{p["title"]} {p["score"]}' if has_score else f'{p["title"]} · no score'
+        dash = "" if has_score else ' stroke-dasharray="3 4"'
+        parts.append(f'<line x1="{cx:.1f}" y1="{cy:.1f}" x2="{x_end:.1f}" y2="{y_end:.1f}" stroke="#ffffff26"{dash}/>'
+                     f'<text class="athletics-label" x="{x_end + dx:.1f}" y="{y_end + dy:.1f}" text-anchor="{text_anchor}">{_e(label)}</text>')
+        if has_score:
+            scored.append((*point(i, p["score"] / 100.0 * max_r), p))
 
-    pts_str = " ".join(f"{px:.1f},{py:.1f}" for px, py, _ in poly_pts)
-    parts.append(f'<polygon points="{pts_str}" fill="#69d4cf30" stroke="#69d4cf" stroke-width="2.6"/>')
-    for px, py, p in poly_pts:
-        parts.append(
-            f'<circle cx="{px:.1f}" cy="{py:.1f}" r="4.8" fill="#69d4cf" stroke="#0d101b" stroke-width="1.5">'
-            f'<title>{_e(p["title"])}: {p["score"]} / 100 pts ({_e(p["maturity"])}) — {_e(p["primaryKpi"])}</title></circle>'
-        )
+    if len(scored) >= 3:
+        outline = " ".join(f"{px:.1f},{py:.1f}" for px, py, _ in scored)
+        parts.append(f'<polygon points="{outline}" fill="#69d4cf30" stroke="#69d4cf" stroke-width="2.6"/>')
+    for px, py, p in scored:
+        parts.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="4.8" fill="#69d4cf" stroke="#0d101b" stroke-width="1.5">'
+                     f'<title>{_e(p["title"])}: {p["score"]} / 100 pts — {_e(p["primaryKpi"])}</title></circle>')
 
-    # Right-hand summary legend inside the 900x360 viewBox
-    parts.append(
-        f'<text x="495" y="48" font-size="13.5" font-weight="700" fill="#eeeef7">Composite Human Index: {overall_index:.1f} / 100 pts</text>'
-        '<text x="495" y="68" font-size="11" fill="#9ddacf">Dashed amber ring = 75 pts sustainable target across all 6 pillars</text>'
-    )
-    palette_dots = ("#ffd166", "#a78bfa", "#5ec2f7", "#f7ab65", "#69d4cf", "#8fe0a8")
+    parts.append(f'<text class="athletics-label" x="500" y="42">Index {overall_index:.1f} / 100 pts</text>'
+                 f'<text x="500" y="60">Mean of the {len(scored)} scored pillars</text>')
     for idx, p in enumerate(pillars):
-        ly = 100 + idx * 40
-        col = palette_dots[idx % len(palette_dots)]
-        parts.append(
-            f'<rect x="495" y="{ly - 11}" width="12" height="12" rx="3" fill="{col}"/>'
-            f'<text x="515" y="{ly}" font-size="12" font-weight="700" fill="#eeeef7">{_e(p["order"])} · {_e(p["title"])} — {p["score"]} pts</text>'
-            f'<text x="515" y="{ly + 16}" font-size="10.5" fill="#b7c0db">{_e(p["primaryKpi"])} ({_e(p["maturity"])})</text>'
-        )
-    return _chart(
-        "overall-performance-radar",
-        "6-Pillar Human Performance Radar & Equilibrium Polygon (0–100 pts)",
-        "Synthesizes live Athletics & Health logs, Daily Cognitive Tracker check-ins, REABS time logs, and Finances/Stability/Time blueprints.",
-        360,
-        "".join(parts),
-    )
+        y = 98 + idx * 40
+        score = f'{p["score"]} pts' if p["score"] is not None else "no score yet"
+        parts.append(f'<text class="athletics-label" x="500" y="{y}">{_e(p["order"])} · {_e(p["title"])} — {score}</text>'
+                     f'<text x="500" y="{y + 16}">{_e(p["primaryKpi"])}</text>')
+
+    readout = "; ".join(f'{p["title"]} {p["score"]} pts' if p["score"] is not None else f'{p["title"]} not scored'
+                        for p in pillars)
+    return _chart("overall-performance-radar", "Pillar scores, 0 to 100 points",
+                  f"Radar of the six pillars: {readout}. The dashed ring marks 75 points.", "".join(parts), 350)
 
 
 def _weekly_time_svg(weekly_hours: list[dict[str, Any]]) -> str:
-    left, width = 248.0, 415.0  # left + width = 663 <= 685 so right labels never clip
-    max_h = 60.0
-    height = 74 + len(weekly_hours) * 38
+    left, width, max_h = 248.0, 415.0, 60.0  # left + width = 663 leaves room for the value labels
+    height = 70 + len(weekly_hours) * 38
+
+    def x_of(hours: float) -> float:
+        return left + min(width, hours / max_h * width)
+
     parts: list[str] = []
     for tick in range(0, 61, 15):
-        tx = left + (tick / max_h) * width
-        parts.append(
-            f'<line class="chart-grid" x1="{tx:.1f}" x2="{tx:.1f}" y1="30" y2="{height - 26}"/>'
-            f'<text x="{tx:.1f}" y="20" text-anchor="middle">{tick} h/wk</text>'
-        )
+        tx = x_of(tick)
+        parts.append(f'<line class="chart-grid" x1="{tx:.1f}" x2="{tx:.1f}" y1="30" y2="{height - 26}"/>'
+                     f'<text x="{tx:.1f}" y="20" text-anchor="middle">{tick} h</text>')
     for idx, row in enumerate(weekly_hours):
         y = 40 + idx * 38
-        hrs = float(row["hours"])
-        pct = round((hrs / 168.0) * 100.0, 1)
-        w = min(width, (hrs / max_h) * width)
-        t_x = left + min(width, (float(row["target"]) / max_h) * width)
-        parts.append(
-            f'<text x="{left - 10:.1f}" y="{y + 15:.1f}" text-anchor="end">{_e(row["category"])}</text>'
-            f'<rect fill="{_e(row["color"])}" x="{left:.1f}" y="{y:.1f}" width="{w:.1f}" height="22" rx="3">'
-            f'<title>{_e(row["category"])}: {hrs:.1f} h/wk ({pct:.1f}% of 168 h · target {row["target"]:.1f} h/wk)</title></rect>'
-            f'<line x1="{t_x:.1f}" x2="{t_x:.1f}" y1="{y - 3:.1f}" y2="{y + 25:.1f}" stroke="#ffffffaa" stroke-width="1.8" stroke-dasharray="3 2"/>'
-            f'<text class="athletics-label" x="{left + w + 8:.1f}" y="{y + 15:.1f}">{hrs:.1f} h/wk ({pct:.1f}%)</text>'
-        )
-    return _chart(
-        "overall-weekly-168h",
-        "168-Hour Weekly Human Time & Energy Architecture (h/wk & % of week)",
-        "Sleep duration derived from live Sleep_and_Dream_Log.txt mean; dashed white markers show target weekly allocation.",
-        height,
-        "".join(parts),
-    )
+        target, hours = float(row["target"]), row["hours"]
+        end = x_of(target)
+        parts.append(f'<text x="{left - 10:.1f}" y="{y + 15}" text-anchor="end">{_e(row["category"])}</text>'
+                     f'<rect x="{left:.1f}" y="{y}" width="{end - left:.1f}" height="22" rx="3" fill="none" stroke="#ffffff66" stroke-dasharray="4 3">'
+                     f'<title>{_e(row["category"])}: placeholder target {target:g} h/wk</title></rect>')
+        if hours is None:
+            parts.append(f'<text x="{end + 8:.1f}" y="{y + 15}">target {target:g} h/wk · not logged yet</text>')
+            continue
+        logged = x_of(float(hours))
+        parts.append(f'<rect class="athletics-bar series-1" x="{left:.1f}" y="{y}" width="{logged - left:.1f}" height="22" rx="3">'
+                     f'<title>{_e(row["category"])}: {hours:g} h/wk logged, target {target:g} h/wk</title></rect>'
+                     f'<text class="athletics-label" x="{max(end, logged) + 8:.1f}" y="{y + 15}">{hours:g} h/wk logged · target {target:g} h/wk</text>')
+    logged_rows = [row["category"] for row in weekly_hours if row["hours"] is not None]
+    return _chart("overall-weekly-168h", "Weekly time budget out of 168 hours (h/wk)",
+                  "Outlined bars are placeholder targets that add up to 168 hours a week. Solid bars are measured from a log: "
+                  f"{', '.join(logged_rows) or 'none yet'}.", "".join(parts), height)
 
 
-def _cognitive_vitality_svg(tracker: list[dict[str, Any]]) -> str:
+CHECKIN_SERIES = (
+    ("Focus", "#69d4cf", "Focus"),
+    ("Cognitive_Bandwidth", "#5ec2f7", "Cognitive bandwidth"),
+    ("Pattern_Recognition", "#a78bfa", "Pattern recognition"),
+    ("Determination", "#f7ab65", "Determination"),
+    ("Dietary_Precision", "#8fe0a8", "Dietary precision"),
+    ("Sleep", "#ffd166", "Sleep (as logged)"),
+)
+
+
+def _checkins_svg(tracker: list[dict[str, Any]]) -> str:
     if not tracker:
         return ""
-    metrics_spec = (
-        ("Focus", "#69d4cf", "Focus (/10)"),
-        ("Cognitive_Bandwidth", "#5ec2f7", "Cognitive Bandwidth (/10)"),
-        ("Pattern_Recognition", "#a78bfa", "Pattern Recognition (/10)"),
-        ("Determination", "#f7ab65", "Determination (/10)"),
-        ("Dietary_Precision", "#8fe0a8", "Dietary Precision (/10)"),
-        ("Sleep", "#ffd166", "Sleep Duration (h)"),
-    )
-    left, right, top, bottom = 78.0, 675.0, 38.0, 248.0
-    plot_w, plot_h = right - left, bottom - top
+    left, right, top, bottom = 60.0, 640.0, 30.0, 240.0
     n = len(tracker)
-    x_of = lambda idx: left + (plot_w * (idx + 0.5) / max(1, n))
-    y_of = lambda val: bottom - (max(0.0, min(10.0, val)) / 10.0) * plot_h
+
+    def x_of(idx: int) -> float:
+        return left + (right - left) * (idx + 0.5) / n
+
+    def y_of(value: float) -> float:
+        return bottom - max(0.0, min(10.0, value)) / 10.0 * (bottom - top)
 
     parts: list[str] = []
     for tick in range(0, 11, 2):
-        ty = y_of(float(tick))
-        parts.append(
-            f'<line class="chart-grid" x1="{left:.1f}" x2="{right:.1f}" y1="{ty:.1f}" y2="{ty:.1f}"/>'
-            f'<text x="{left - 8:.1f}" y="{ty + 4:.1f}" text-anchor="end">{tick} / 10</text>'
-        )
+        ty = y_of(tick)
+        parts.append(f'<line class="chart-grid" x1="{left:.1f}" x2="{right:.1f}" y1="{ty:.1f}" y2="{ty:.1f}"/>'
+                     f'<text x="{left - 8:.1f}" y="{ty + 4:.1f}" text-anchor="end">{tick}</text>')
+    every = -(-n // 8)  # at most eight date labels, however long the log gets
     for idx, row in enumerate(tracker):
-        cx = x_of(idx)
-        parts.append(
-            f'<text x="{cx:.1f}" y="{bottom + 18:.1f}" text-anchor="middle" font-size="10.5">{_e(row["date"][5:])} ({_e(row["day"][:3])})</text>'
-        )
-    for m_idx, (field, col, label) in enumerate(metrics_spec):
-        pts: list[tuple[float, float, dict[str, Any], float]] = []
-        for idx, row in enumerate(tracker):
-            val = row.get(field)
-            if val is not None:
-                pts.append((x_of(idx), y_of(float(val)), row, float(val)))
-        if len(pts) >= 2:
-            d = " ".join(f"{'M' if i == 0 else 'L'}{px:.1f} {py:.1f}" for i, (px, py, _, _) in enumerate(pts))
-            parts.append(f'<path d="{d}" fill="none" stroke="{col}" stroke-width="2.3"/>')
-        for px, py, row, val in pts:
-            unit = "h" if field == "Sleep" else "/ 10"
-            parts.append(
-                f'<circle cx="{px:.1f}" cy="{py:.1f}" r="4" fill="{col}" stroke="#0d101b" stroke-width="1.2">'
-                f'<title>{_e(row["date"])} · {_e(label)}: {val:g} {unit} — {_e(row["highlights"])}</title></circle>'
-            )
-        ly = 56 + m_idx * 30
-        avg_v = _avg_metric(tracker, field, 0.0)
-        unit = "h" if field == "Sleep" else "/10"
-        parts.append(
-            f'<rect x="695" y="{ly - 10}" width="12" height="12" rx="3" fill="{col}"/>'
-            f'<text x="713" y="{ly}" font-size="11" fill="#eeeef7">{_e(label.split(" (")[0])} · <tspan fill="{col}" font-weight="700">{avg_v:.1f} {unit}</tspan></text>'
-        )
-
-    return _chart(
-        "overall-vitality-pulse",
-        "Daily Cognitive, Sleep & Discipline Telemetry Check-Ins (0–10 scale & h)",
-        "Logged in records/gemini_daily_tracker/q2_data.csv — captures sleep dividends, low-drive/high-discipline compensation, and pattern recognition.",
-        286,
-        "".join(parts),
-    )
+        if idx % every == 0:
+            parts.append(f'<text x="{x_of(idx):.1f}" y="{bottom + 20:.1f}" text-anchor="middle">'
+                         f'{_e(_short_date(row["date"]))} ({_e(row["day"][:3])})</text>')
+    for row_idx, (field, colour, label) in enumerate(CHECKIN_SERIES):
+        points = [(x_of(idx), y_of(row[field]), row) for idx, row in enumerate(tracker) if row.get(field) is not None]
+        if len(points) >= 2:
+            path = " ".join(f"{'M' if i == 0 else 'L'}{px:.1f} {py:.1f}" for i, (px, py, _) in enumerate(points))
+            parts.append(f'<path d="{path}" fill="none" stroke="{colour}" stroke-width="2.3"/>')
+        for px, py, row in points:
+            parts.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="4" fill="{colour}" stroke="#0d101b" stroke-width="1.2">'
+                         f'<title>{_e(row["date"])} · {_e(label)}: {row[field]:g} — {_e(row["highlights"])}</title></circle>')
+        values = [row[field] for _, _, row in points]
+        ly = 50 + row_idx * 28
+        summary = f"mean {mean(values):.1f}" if values else "no entries"
+        parts.append(f'<rect x="660" y="{ly - 10}" width="12" height="12" rx="3" fill="{colour}"/>'
+                     f'<text x="678" y="{ly}">{_e(label)} · {summary}</text>')
+    return _chart("overall-daily-checkins", "Daily check-ins, 0 to 10 self-ratings",
+                  f"{n} check-ins from {_checkin_span(tracker)}. One line per rating; the legend gives each mean. "
+                  "Hover a point for that day's note.", "".join(parts), 280)
 
 
 def overall_performance_body(perf: dict[str, Any], mental: dict[str, str]) -> str:
-    """Render Overall-Performance/index.html with dashboard-controlled 2nd/3rd-layer navigation (no hexagon)."""
+    """Render Overall-Performance/index.html: the six-pillar hexagon in the hero, then the dashboard."""
     field_node = NODES["Overall-Performance"]
     root_prefix = "../"
     mm_target = anchor(field_node)
     mm_href = f"{root_prefix}Mental-Map/index.html" + (f"#{mm_target}" if mm_target else "")
     mm_title = mental.get(mm_target, "Overall Performance")
     coin_badge = mario_coin_floating_badge_html(root_prefix)
+    pillars = perf["pillars"]
+    tracker = perf["dailyTracker"]
+    unscored = [p["title"] for p in pillars if p["score"] is None]
+    checkins = f"{len(tracker)} check-in{'s' if len(tracker) != 1 else ''} · {_checkin_span(tracker)}" if tracker else "No check-ins logged yet"
 
     crumbs_html = (
         '<nav class="atlas-crumbs" aria-label="Breadcrumb"><ol>'
@@ -623,49 +629,27 @@ def overall_performance_body(perf: dict[str, Any], mental: dict[str, str]) -> st
     )
 
     kpis = _metrics([
-        (
-            "Human Performance Index",
-            f"{perf['overallIndex']:.1f} / 100 pts",
-            f"±{perf['pillarSpread']:.1f} pts cross-pillar spread across 6 domains",
-            "Equal-weighted composite across Finances, Stability, Time, Athletics, Memory, and Health.",
-        ),
-        (
-            "Physical Output (Athletics)",
-            f"{perf['totalWorkouts']} sessions",
-            "Live Lifting (lb/kcal), Running (min/km) & Swimming (m)",
-            "Aggregated directly from validated Google Doc / repo training logs.",
-        ),
-        (
-            "Biometric Recovery (Health)",
-            f"{perf['avgSleepHours']:.2f} h/night",
-            f"±{perf['sleepStdHours']:.2f} h sleep σ · {perf['avgDeficitKcal']:+d} kcal/day net deficit",
-            "Computed from Sleep_and_Dream_Log.txt and Diet_and_Calorie_Tracking.txt.",
-        ),
-        (
-            "Cognitive & Focus Telemetry",
-            f"{perf['focusAvg']:.1f} / 10 focus",
-            f"{perf['patternAvg']:.1f}/10 pattern · {perf['composureAvg']:.1f}/10 composure",
-            "Mean daily check-in scores from records/gemini_daily_tracker/q2_data.csv.",
-        ),
+        ("Performance index", f"{perf['overallIndex']:.1f} / 100 pts",
+         f"Mean of {perf['scoredPillars']} scored pillars · ±{perf['pillarSpread']:.1f} pts spread"),
+        ("Athletics", f"{perf['totalWorkouts']} sessions", "Lifting, running and swimming sessions logged"),
+        ("Sleep and diet", f"{perf['avgSleepHours']:.2f} h/night",
+         f"±{perf['sleepStdHours']:.2f} h night to night · {perf['dietBalance']}"),
+        ("Daily check-ins", f"{perf['focusAvg']:.1f} / 10 focus", checkins),
     ])
 
-    # Filter pills controlling both the 6 Pillar Navigation Cards and the 36-Destination Blueprint Table
-    slicer_buttons = ['<button class="wb-bucket-chip is-active" type="button" data-op-filter="all">All 6 Pillars (36 Destinations)</button>']
-    for p in perf["pillars"]:
+    slicer_buttons = ['<button class="wb-bucket-chip is-active" type="button" data-op-filter="all">All 6 pillars</button>']
+    for p in pillars:
+        score = f' ({p["score"]} pts)' if p["score"] is not None else ""
         slicer_buttons.append(
             f'<button class="wb-bucket-chip" type="button" data-op-filter="{_e(p["slug"])}">'
-            f'{_e(p["order"])} · {_e(p["title"])} ({p["score"]} pts)</button>'
+            f'{_e(p["order"])} · {_e(p["title"])}{score}</button>'
         )
-    slicer_bar = (
-        '<div class="wb-bucket-bar op-slicer-bar" role="group" aria-label="Filter Overall Performance pillars" style="margin-bottom:16px;">'
-        + "".join(slicer_buttons)
-        + "</div>"
-    )
+    slicer_bar = ('<div class="wb-bucket-bar op-slicer-bar" role="group" aria-label="Filter by pillar">'
+                  + "".join(slicer_buttons) + "</div>")
 
-    # 6 Hyperlinked 2nd-Layer Pillar Cards (replacing the hexagonal map on this 1st-layer page!)
     pillar_cards: list[str] = []
     blueprint_trs: list[str] = []
-    for p in perf["pillars"]:
+    for p in pillars:
         topic_node = NODES[p["key"]]
         topic_rel_url = p["key"].split("/", 1)[1] + "/index.html"
         leaf_links: list[str] = []
@@ -688,65 +672,86 @@ def overall_performance_body(perf: dict[str, Any], mental: dict[str, str]) -> st
                 f'<td>{_e(idea)}</td>'
                 "</tr>"
             )
-
+        score_badge = (f'<span class="wb-badge wb-{_e(p["badgeTone"])}">{p["score"]} / 100 pts</span>'
+                       if p["score"] is not None else '<span class="wb-badge wb-flat">No score yet</span>')
         pillar_cards.append(
             f'<article class="study-reg-card op-pillar-card" data-op-pillar="{_e(p["slug"])}">'
             f'<div class="op-pillar-head">'
             f'<a class="op-pillar-icon atlas-hover" href="{_e(topic_rel_url)}" aria-label="Open {_e(p["title"])}">{icon_svg(topic_node.key)}</a>'
             f'<div class="op-pillar-title-wrap">'
-            f'<span class="eyebrow">Pillar {_e(p["order"])} of 06 · {_e(p["maturity"])}</span>'
+            f'<span class="eyebrow">Pillar {_e(p["order"])} of 06</span>'
             f'<h3><a href="{_e(topic_rel_url)}">{_e(p["title"])} <span aria-hidden="true">↗</span></a></h3>'
-            f'</div>'
-            f'<div class="op-pillar-score"><span class="wb-badge wb-{_e(p["badgeTone"])}">{p["score"]} / 100 pts</span></div>'
-            f'</div>'
+            f'</div></div>'
+            f'<p class="op-pillar-meta">{score_badge}<span>{_e(p["maturity"])}</span></p>'
             f'<p class="op-pillar-desc">{_e(p["summary"])}</p>'
             f'<div class="op-pillar-kpis">'
             f'<div><span>Primary Readout</span><strong>{_e(p["primaryKpi"])}</strong></div>'
             f'<div><span>Supporting Telemetry / Target</span><strong>{_e(p["secondaryKpi"])}</strong></div>'
             f'</div>'
-            f'<div class="op-leaf-grid" aria-label="{_e(p["title"])} 3rd-layer destinations">{"".join(leaf_links)}</div>'
+            f'<div class="op-leaf-grid">{"".join(leaf_links)}</div>'
             f'<div class="op-pillar-foot">'
             f'<a class="button primary" href="{_e(topic_rel_url)}">Open {_e(p["title"])} Hexagon &amp; Readers ↗</a>'
             f'</div>'
             f'</article>'
         )
 
-    nav_hub_html = (
-        slicer_bar
-        + '<div class="op-pillar-grid" id="op-pillar-grid">'
-        + "".join(pillar_cards)
-        + "</div>"
-    )
+    nav_hub_html = slicer_bar + '<div class="op-pillar-grid" id="op-pillar-grid">' + "".join(pillar_cards) + "</div>"
 
     blueprint_table = (
-        '<div class="sports-table-wrap" role="region" aria-label="36-Destination Human Performance Blueprint" tabindex="0">'
+        '<div class="sports-table-wrap" role="region" aria-label="Metric ideas for the 36 destinations" tabindex="0">'
         '<table id="op-blueprint-table">'
-        '<caption>Complete 6 × 6 = 36 Human Performance Matrix — Live Dashboards + Brainstormed Placeholder Metrics (ready to customize)</caption>'
+        '<caption>A proposed metric and unit for each of the 36 destinations. The pillar filter above also filters these rows.</caption>'
         '<thead><tr>'
-        '<th scope="col">2nd-Layer Pillar</th>'
-        '<th scope="col">3rd-Layer Destination</th>'
+        '<th scope="col">Pillar</th>'
+        '<th scope="col">Destination</th>'
         '<th scope="col">Status</th>'
-        '<th scope="col">Proposed KPI &amp; Explicit Unit</th>'
-        '<th scope="col">Measurement &amp; Design Idea (Placeholder / Live)</th>'
+        '<th scope="col">Proposed metric &amp; unit</th>'
+        '<th scope="col">What it would capture</th>'
         '</tr></thead>'
         f'<tbody id="op-blueprint-tbody">{"".join(blueprint_trs)}</tbody>'
         "</table></div>"
     )
 
-    charts_html = (
-        _radar_svg(perf["pillars"], perf["overallIndex"])
+    score_note = ("Each score is a provisional 0–100 formula over the logs named on the pillar's card below; "
+                  "the formulas are in site_content/performance_views.py. ")
+    if unscored:
+        score_note += (f"{' and '.join(unscored)} {'has' if len(unscored) == 1 else 'have'} no log yet, "
+                       "so there is no score and the index leaves it out. ")
+    radar_html = _radar_svg(pillars, perf["overallIndex"]) + f'<p class="sports-note">{_e(score_note)}The dashed ring marks 75 pts.</p>'
+
+    week_html = (
+        '<p class="sports-legend"><span class="series-1">■ Logged (h/wk)</span><span>▭ Placeholder target (h/wk)</span>'
+        '<span>Targets add up to 168 h</span></p>'
         + _weekly_time_svg(perf["weeklyHours"])
-        + _cognitive_vitality_svg(perf["dailyTracker"])
+        + f'<p class="sports-note">Only sleep is measured so far: the mean of {perf["sleepNights"]} logged nights × 7. '
+          'The other rows are placeholder targets until those hours are logged somewhere.</p>'
+    )
+
+    if tracker:
+        checkins_html = (
+            _checkins_svg(tracker)
+            + f'<p class="sports-note">{len(tracker)} check-in{"s" if len(tracker) != 1 else ""} from {_e(_checkin_span(tracker))}, '
+              'logged in records/gemini_daily_tracker/q2_data.csv. Every series is plotted on the 0–10 scale exactly as written in the log.</p>'
+        )
+    else:
+        checkins_html = '<p class="sports-note">No check-ins logged yet in records/gemini_daily_tracker/q2_data.csv.</p>'
+
+    downloads = _downloads(1, [("overall-performance-pillars.csv", "6-Pillar summary · CSV"),
+                               ("overall-performance-blueprint.csv", "36-Destination blueprint · CSV")])
+    blueprint_html = (
+        '<p class="sports-note">Athletics and Health already have live dashboards. Finances, Stability and Time are first '
+        'outlines: their destinations and metrics are placeholder ideas to refine or replace.</p>'
+        + blueprint_table + downloads
     )
 
     return f'''<main id="main-content" class="collection-page sports-page athletics-page op-dashboard-page tone-gaming" data-overall-performance>{crumbs_html}
       <header class="sports-hero op-hero">
         <div class="sports-hero-copy">
-          <p class="eyebrow"><span class="status-dot"></span> Field 05 of 06 · Holistic Human Performance Command Center</p>
+          <p class="eyebrow"><span class="status-dot"></span> Field 05 of 06 · Dashboard</p>
           <h1>Overall Performance.<br>Every human system, <em>connected.</em></h1>
-          <p class="sports-deck">A unified dashboard replacing the standard hexagon on this 1st-layer page only—controlling direct navigation into <strong>Finances</strong>, <strong>Stability</strong>, <strong>Time</strong>, <strong>Athletics</strong>, <strong>Memory</strong>, and <strong>Health</strong> while synthesizing live biometric, athletic, time, and cognitive logs alongside customizable placeholder blueprints.</p>
+          <p class="sports-deck">Finances, stability, time, athletics, memory and health on one page. Athletics and health are read from the training, sleep and diet logs; finances, stability and time are first outlines with placeholder metrics.</p>
           <div class="toolbar home-actions">
-            <a class="button primary" href="#op-navigation-title">Explore 6 Pillars &amp; 36 Links ↓</a>
+            <a class="button primary" href="#op-navigation-title">Go to the six pillars ↓</a>
             <a class="button ghost" href="{_e(mm_href)}">Mental Map: § {_e(mm_title)} ↗</a>
             <a class="button ghost" href="{root_prefix}Updates/index.html">Sync Google Doc Logs ↗</a>
             <a class="button ghost" href="{root_prefix}Reminders/index.html">REABS &amp; Time Queue ↗</a>
@@ -754,14 +759,19 @@ def overall_performance_body(perf: dict[str, Any], mental: dict[str, str]) -> st
             {coin_badge}
           </div>
         </div>
-        <div class="athletics-split-card op-hero-summary" aria-hidden="true">
-          <span class="split-Chest"><strong>{perf['overallIndex']:.1f} pts</strong>Composite Human Index</span>
-          <span class="split-Back"><strong>6 × 6 = 36</strong>Hyperlinked Life Areas</span>
-          <span class="split-Shoulders"><strong>{perf['totalWorkouts']} workouts · {perf['avgSleepHours']:.1f} h</strong>Live Biometric Core</span>
+        <div class="op-hero-side">
+          <div class="map-column">{hex_map(field_node, mental, field_node.title + " · six paths")}</div>
+          <div class="athletics-split-card op-hero-summary" aria-hidden="true">
+            <span class="split-Chest"><strong>{perf['overallIndex']:.1f}</strong>index across {perf['scoredPillars']} scored pillars</span>
+            <span class="split-Back"><strong>36</strong>destinations in 6 pillars</span>
+            <span class="split-Shoulders"><strong>{perf['totalWorkouts']}</strong>workouts logged</span>
+          </div>
         </div>
       </header>
-      {_section("01", "Multi-Domain Human Performance Visuals", "Charts sit above the navigation & metric cards: 6-axis equilibrium radar (0–100 pts), 168-hour weekly time budget (h/wk), and daily cognitive/vitality pulse (/10 & h).", "op-visuals-title", charts_html)}
       {kpis}
-      {_section("02", "2nd & 3rd Layer Pillar Navigation Controller", "Replaces the hexagon on Overall Performance only: filter by pillar or jump straight into any of the 6 2nd-layer topics and 36 3rd-layer destinations.", "op-navigation-title", nav_hub_html)}
-      {_section("03", "Human Performance Metric Ideas & Placeholder Blueprint", "Finances, Stability, and Time 3rd-layer destinations are populated with concrete quantitative placeholder ideas so you can refine, swap, or wire Google Docs to them anytime.", "op-blueprint-title", blueprint_table + _downloads(1, [("overall-performance-pillars.csv", "6-Pillar summary · CSV"), ("overall-performance-blueprint.csv", "36-Destination blueprint · CSV")]))}
+      {_section("01", "Six pillars", "Where each pillar stands.", "op-visuals-title", radar_html)}
+      {_section("02", "The week", "168 hours: what is planned, what is logged.", "op-week-title", week_html)}
+      {_section("03", "Daily check-ins", "Focus, drive and discipline, day by day.", "op-checkins-title", checkins_html)}
+      {_section("04", "Pillars and destinations", "Open a pillar, or go straight to a destination.", "op-navigation-title", nav_hub_html)}
+      {_section("05", "Metric ideas", "What each of the 36 destinations could measure.", "op-blueprint-title", blueprint_html)}
     </main>'''
