@@ -27,10 +27,12 @@ ICONS = {
         "parts": (("a", "0%{transform:translateX(4px);opacity:0}30%{opacity:1}100%{transform:translateX(-6px);opacity:0}", "41px 19px", "0.8s", "linear"),
                   ("b", "0%,100%{transform:scale(1) rotate(0deg)}50%{transform:scale(1.25) rotate(30deg)}", "40px 48px", "1.6s", "ease-in-out")),
     },
-    "Sports-and-Entertainment/Western-Productions": {
-        "draw": '<rect x="10" y="28" width="44" height="26" rx="2"/><path d="M10 37h44M10 46h44"/>'
-                '<g class="a"><path d="M10 28l42-8 1.5 6-42 8z"/><path d="M19 26.5l3.5 4.5M29 24.5l3.5 4.5M39 22.5l3.5 4.5"/></g>',
-        "parts": (("a", "0%,100%{transform:rotate(0deg)}30%{transform:rotate(-14deg)}45%,52%{transform:rotate(0deg)}", "10px 28px", "1.4s", "ease-in"),),
+    "Sports-and-Entertainment/Gaming": {
+        "draw": '<g class="a"><path d="M18 22h28l6 21c1 5-4 8-8 4l-6-6H26l-6 6c-4 4-9 1-8-4Z"/><path d="M23 27v12m-6-6h12"/>'
+                '<g class="b"><circle cx="41" cy="29" r="2"/><circle cx="46" cy="35" r="2"/></g></g>',
+        "parts": (("a", "0%,100%{transform:rotate(0deg)}20%{transform:rotate(-7deg)}40%{transform:rotate(6deg)}"
+                        "60%{transform:rotate(-4deg)}80%{transform:rotate(2deg)}", "32px 36px", "1.2s", "ease-in-out"),
+                  ("b", "0%,49%,100%{opacity:1}50%,74%{opacity:.15}", "43px 32px", "0.6s", "steps(1,end)")),
     },
     "Sports-and-Entertainment/Big-Brother-and-Survivor": {
         "draw": '<path d="M28 56l2-30h4l2 30"/><path d="M24 22h16l-3 6H27z"/>'
@@ -104,46 +106,43 @@ ICONS = {
                    "42px 20px", "2.2s", "ease-out"),
                   ("b", "0%{opacity:0}40%{opacity:.9}100%{opacity:0}", "22px 40px", "2.2s", "ease-out")),
     },
-    "Sports-and-Entertainment/Western-Productions/SeriesGraph-Top-50": {
-        "draw": '<path d="M8 50h48M8 10v40"/><path opacity=".4" stroke-dasharray="2 3" d="M25 14v36M42 14v36"/>'
-                '<path class="a" pathLength="1" stroke-dasharray="1" d="M10 42l4-6 5 3 4-8M27 34l4-5 5 2 4-7M44 26l4-5 5 1"/>'
-                '<path class="b" d="M46 10l2-4 2 3 2-3 2 4z"/>',
-        "parts": (("a", "0%,4%{stroke-dashoffset:1}66%,100%{stroke-dashoffset:0}", "32px 34px", "3s", "ease-in-out"),
-                  ("b", "0%,100%{transform:translateY(0px) rotate(0deg)}50%{transform:translateY(-2px) rotate(-8deg)}", "50px 8px", "1.5s", "ease-in-out")),
+    "Sports-and-Entertainment/Gaming/Smash-Bros": {
+        "draw": '<g class="a"><path d="M10 26h22a6 6 0 0 1 6 6v6a8 8 0 0 1-8 8H18a8 8 0 0 1-8-8z"/><path d="M17 26v7M24 26v7M31 26v7M10 36h12"/></g>'
+                '<path class="b" d="M50 27v6M50 39v6M41 36h6M53 36h6M43.6 29.6l4.2 4.2M52.2 38.2l4.2 4.2M56.4 29.6l-4.2 4.2M47.8 38.2l-4.2 4.2"/>',
+        "parts": (("a", "0%,100%{transform:translateX(0px)}35%{transform:translateX(-4px)}50%{transform:translateX(5px)}62%{transform:translateX(3px)}", "24px 36px", "1.2s", "ease-in-out"),
+                  ("b", "0%,45%,100%{transform:scale(.4);opacity:0}52%{transform:scale(1.2);opacity:1}70%{transform:scale(1);opacity:.4}", "50px 36px", "1.2s", "ease-out")),
     },
-    "Sports-and-Entertainment/Western-Productions/Adult-Animation": {
-        "draw": '<rect x="8" y="18" width="48" height="32" rx="4"/><rect x="13" y="23" width="38" height="22" rx="2"/>'
-                '<g class="b"><path d="M24 18l-6-10M40 18l6-10"/></g><path d="M16 50l-3 6M48 50l3 6"/>'
-                f'<polygon class="a" points="{_star(32, 34, 8, 4, 8)}"/>',
-        "parts": (("a", "0%,100%{transform:scale(1) rotate(0deg)}20%{transform:scale(1.2) rotate(-8deg)}40%{transform:scale(.9) rotate(6deg)}60%{transform:scale(1.1) rotate(-3deg)}",
-                   "32px 34px", "1.2s", "ease-in-out"),
-                  ("b", "0%,100%{transform:rotate(0deg)}50%{transform:rotate(5deg)}", "32px 18px", "1.2s", "ease-in-out")),
+    "Sports-and-Entertainment/Gaming/Steam": {
+        "draw": '<path d="M6 54h52"/><path d="M12 54V24h6v30M20 54V20h6v34M36 54V26h6v28M44 54V18h6v36"/><path d="M14 30h2M22 26h2M38 32h2M46 24h2"/>'
+                '<g class="a"><path d="M28 54V22h6v32"/><path d="M30 28h2"/></g>',
+        "parts": (("a", "0%,100%{transform:translateY(0px)}40%,60%{transform:translateY(-8px)}", "31px 38px", "2s", "ease-in-out"),),
     },
-    "Sports-and-Entertainment/Western-Productions/Comedians": {
-        "draw": '<path opacity=".3" d="M14 4l8 48h20l8-48"/><g class="a"><ellipse cx="32" cy="16" rx="5" ry="7"/><path d="M32 23v27"/></g>'
-                '<path d="M22 54h20M32 50v4"/><path class="b" d="M14 16l-4-2M14 22H9M50 16l4-2M50 22h5"/>',
-        "parts": (("a", "0%,100%{transform:rotate(0deg)}30%{transform:rotate(-8deg)}60%{transform:rotate(5deg)}", "32px 50px", "1.8s", "ease-in-out"),
-                  ("b", "0%,100%{opacity:0}30%,45%{opacity:1}60%{opacity:.3}75%{opacity:1}", "32px 19px", "1.8s", "linear")),
+    "Sports-and-Entertainment/Gaming/Nintendo": {
+        "draw": '<rect x="8" y="18" width="48" height="28" rx="9"/><rect x="22" y="22" width="20" height="18" rx="1.5"/>'
+                '<path class="a" d="M13 32h7M16.5 28.5v7"/><circle cx="47" cy="29" r="2"/><circle cx="51" cy="34" r="2"/>'
+                '<rect class="b" x="30" y="34" width="4" height="4" fill="currentColor" stroke="none"/>',
+        "parts": (("a", "0%,100%{transform:scale(1)}20%{transform:scale(.8)}35%{transform:scale(1)}", "16.5px 32px", "1s", "ease-out"),
+                  ("b", "0%,100%{transform:translateY(0px)}20%{transform:translateY(-8px)}40%{transform:translateY(0px)}", "32px 36px", "1s", "ease-out")),
     },
-    "Sports-and-Entertainment/Western-Productions/Production-Process": {
-        "draw": '<rect x="12" y="26" width="28" height="16" rx="2"/><path d="M40 30l10-4v16l-10-4z"/><path d="M26 42 19 56M26 42v14M26 42l7 14"/>'
-                '<g class="a"><circle cx="19" cy="18" r="6"/><path d="M19 18v-6M19 18l5.2 3M19 18l-5.2 3"/></g>'
-                '<g class="b"><circle cx="33" cy="18" r="6"/><path d="M33 18v-6M33 18l5.2 3M33 18l-5.2 3"/></g>',
-        "parts": (("a", "0%{transform:rotate(0deg)}100%{transform:rotate(240deg)}", "19px 18px", "1.6s", "linear"),
-                  ("b", "0%{transform:rotate(60deg)}100%{transform:rotate(300deg)}", "33px 18px", "1.6s", "linear")),
+    "Sports-and-Entertainment/Gaming/History": {
+        "draw": '<g class="a"><path d="M18 8h28v34H18z"/><rect x="22" y="12" width="20" height="14" rx="1"/><path d="M24 42v5M29 42v5M35 42v5M40 42v5"/></g>'
+                '<path class="b" d="M12 52h40M18 56h28"/>',
+        "parts": (("a", "0%,15%{transform:translateY(-6px)}42%,82%{transform:translateY(3px)}100%{transform:translateY(-6px)}", "32px 26px", "2.1s", "ease-in-out"),
+                  ("b", "0%,35%,100%{opacity:.45;transform:scaleX(1)}50%{opacity:1;transform:scaleX(1.06)}", "32px 54px", "2.1s", "ease-out")),
     },
-    "Sports-and-Entertainment/Western-Productions/History-of-Film": {
-        "draw": '<path d="M6 20h52M6 44h52"/><path class="b" stroke-dasharray="2 3" d="M6 24h52M6 40h52"/>'
-                '<g class="a"><path d="M12 28h10v8H12zM26 28h10v8H26zM40 28h10v8H40z"/></g>',
-        "parts": (("a", "0%{transform:translateX(-7px)}100%{transform:translateX(7px)}", "32px 32px", "1s", "linear"),
-                  ("b", "0%{stroke-dashoffset:5}100%{stroke-dashoffset:0}", "32px 32px", "0.5s", "linear")),
+    "Sports-and-Entertainment/Gaming/Industry": {
+        "draw": '<path d="M10 54V22l12-8v40M26 54V30h12v24M42 54V16h12v38M6 54h52"/>'
+                '<path class="a" pathLength="1" stroke-dasharray="1" d="M10 38l14-8 10 4 18-16"/>'
+                '<circle class="b" cx="52" cy="18" r="2.6" fill="currentColor" stroke="none"/>',
+        "parts": (("a", "0%,8%{stroke-dashoffset:1}64%,100%{stroke-dashoffset:0}", "31px 27px", "2.3s", "ease-out"),
+                  ("b", "0%,58%{transform:scale(.5);opacity:.2}76%{transform:scale(1.35);opacity:1}100%{transform:scale(1);opacity:.7}", "52px 18px", "2.3s", "ease-out")),
     },
-    "Sports-and-Entertainment/Western-Productions/Controversies": {
-        "draw": '<g class="a"><rect x="8" y="14" width="40" height="38" rx="2"/><path d="M14 22h28" stroke-width="3"/><path d="M14 30h12M14 35h12M14 40h12M14 45h12M30 30h12v15H30z"/></g>'
-                '<path class="b" d="M54 6l-6 12h6l-6 12"/>',
-        "parts": (("a", "0%,100%{transform:translateX(0px) rotate(0deg)}20%{transform:translateX(-1.5px) rotate(-2deg)}40%{transform:translateX(1.5px) rotate(2deg)}60%{transform:translateX(-1px) rotate(-1deg)}",
-                   "28px 33px", "0.8s", "ease-in-out"),
-                  ("b", "0%,100%{opacity:.2}10%,20%{opacity:1}30%{opacity:.2}40%{opacity:.9}", "51px 18px", "1.6s", "linear")),
+    "Sports-and-Entertainment/Gaming/Ratings-and-Reviews": {
+        "draw": '<rect x="10" y="10" width="44" height="44" rx="4"/><path d="M16 38h32M16 45h22"/>'
+                f'<polygon class="a" points="{_star(24, 24, 7.5, 3.2)}"/>'
+                f'<polygon class="b" points="{_star(41, 24, 6.2, 2.7)}"/>',
+        "parts": (("a", "0%,100%{transform:scale(1) rotate(0deg)}34%{transform:scale(1.22) rotate(18deg)}68%{transform:scale(.95) rotate(-6deg)}", "24px 24px", "1.9s", "ease-in-out"),
+                  ("b", "0%,22%{transform:scale(.65);opacity:.35}58%{transform:scale(1.18);opacity:1}100%{transform:scale(.65);opacity:.35}", "41px 24px", "1.9s", "ease-in-out")),
     },
     "Sports-and-Entertainment/Big-Brother-and-Survivor/All-Time-Greats": {
         "draw": '<g class="b"><path d="M22 52c-10-6-12-22-4-32M18 46l-5 1M15 39l-5-1M15 32l-4-3M18 25l-3-4"/>'

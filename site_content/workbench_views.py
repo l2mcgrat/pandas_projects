@@ -11,6 +11,7 @@ from typing import Any
 from .athletics_views import _chart, _downloads, _hero, _metrics, _num, _section, _table
 from .atlas import NODES, ROOT as ATLAS_ROOT
 from .atlas_views import FEATURES, HOSTED
+from .gemini_log import INTENT_LABELS, VALID_INTENTS
 from .workbench import APPLICATION_DOMAINS, RAP_BUCKETS, THEORY_CATEGORIES, TODO_PRIORITIES, VOICE_CHANNELS
 
 __all__ = [
@@ -205,6 +206,142 @@ def _cascading_atlas_select(id_prefix: str, label_prefix: str = "Atlas") -> str:
         f'<label for="{_e(id_prefix)}-path">3. Subsubsection (Destination)'
         f'<select id="{_e(id_prefix)}-path" name="atlasPath" data-cascade-leaf data-wb-cascade-leaf="{_e(id_prefix)}" required>{"".join(leaf_opts)}</select></label>'
         f'</div>'
+    )
+
+
+def _gemini_mapper_section(data: dict[str, Any], prefix: str = "../") -> str:
+    """Render the Gemini Mobile -> Google Docs -> Website Section Mapper inside Workbench/index.html."""
+    mappings = data.get("geminiMappings", [])
+    latest_date = max((m["createdOn"] for m in mappings), default="2026-11-21")
+    intent_opts = "".join(
+        f'<option value="{_e(val)}">{_e(INTENT_LABELS.get(val, val))}</option>'
+        for val in VALID_INTENTS
+    )
+    all_leaf_opts = "".join(
+        f'<option value="{_e(leaf.path)}">{_e(field.title)} → {_e(topic.title)} → {_e(leaf.title)}</option>'
+        for field in ATLAS_ROOT.children
+        for topic in field.children
+        for leaf in topic.children
+    )
+
+    rows_html = []
+    for item in mappings:
+        intent_lbl = INTENT_LABELS.get(item.get("intent", "interest-spark"), item.get("intent", ""))
+        tk = item.get("takeaways") or []
+        tk_html = (
+            '<ul class="wb-sub" style="margin:6px 0 0;padding-left:16px;">'
+            + "".join(f"<li>{_e(b)}</li>" for b in tk[:3])
+            + "</ul>"
+            if tk
+            else ""
+        )
+        node = NODES.get(item["atlasPath"])
+        dest_link = (
+            f'<a class="wb-action-link" href="{_e(prefix + node.url)}">↗ {_e(node.title)}</a>'
+            f'<small class="wb-sub">{_e(item["atlasPath"])}</small>'
+            if node
+            else _e(item["atlasPath"])
+        )
+        rows_html.append(
+            f'<tr data-gemini-row="{_e(item["id"])}" data-gemini-path="{_e(item["atlasPath"])}" '
+            f'data-gemini-title="{_e(item["title"])}" data-gemini-summary="{_e(item["summary"])}" '
+            f'data-gemini-intent="{_e(item["intent"])}">'
+            f'<th scope="row" class="wb-col-id"><code>{_e(item["id"])}</code></th>'
+            f'<td class="wb-col-date">{_e(item["createdOn"])}</td>'
+            f'<td><strong>{_e(item["title"])}</strong><p style="margin:4px 0 0;font-size:13px;color:#dfe4f6;">{_e(item["summary"])}</p>{tk_html}</td>'
+            f'<td><span class="wb-channel">{_e(intent_lbl)}</span></td>'
+            f'<td data-gemini-dest-cell="{_e(item["id"])}">{dest_link}</td>'
+            f'<td><div style="display:flex;flex-wrap:wrap;gap:6px;">'
+            f'<button class="button ghost wb-run-study-btn" type="button" data-gemini-promote-study="{_e(item["id"])}">📊 → Study Queue</button>'
+            f'<button class="button ghost wb-run-study-btn" type="button" data-gemini-copy-tex="{_e(item["id"])}">🧠 Copy TeX</button>'
+            f'</div></td>'
+            f'</tr>'
+        )
+
+    sync_box = f'''<article class="gdoc-sync-box wb-pipe-card" id="wb-gemini-doc-box" data-gdoc-sync="gemini_interests" data-gdoc-last-date="{_e(latest_date)}" data-gdoc-default-url="" style="margin-bottom:16px;">
+      <div class="gdoc-sync-head">
+        <div>
+          <span class="eyebrow">records/workbench/Gemini_Interests_Log.txt · Same Workflow as Health &amp; Athletics Logs</span>
+          <h3 style="margin:2px 0 4px;">📲 Option A — Master Gemini Phone-Export Google Doc Sync</h3>
+          <small class="gdoc-sync-sub">Built through <strong>{_e(latest_date)}</strong> · {len(mappings)} chats mapped across {len({m["atlasPath"] for m in mappings})} website sections</small>
+        </div>
+        <div class="wb-form-actions">
+          <button class="button primary gdoc-refresh-btn" type="button" data-gdoc-refresh-btn="gemini_interests">↻ Sync Doc &amp; Auto-Map (0 Tokens)</button>
+          <button class="button ghost" type="button" id="wb-gemini-smart-sync-btn">✨ Smart Map &amp; Summarize via Gemini API</button>
+          <button class="button ghost" type="button" data-gdoc-commit-btn="gemini_interests">☁️ Commit Log to GitHub</button>
+        </div>
+      </div>
+      <div class="gdoc-sync-controls">
+        <label for="gdoc-url-gemini_interests">Running Master Google Doc URL or ID (set sharing to <strong>"Anyone with the link: Viewer"</strong> so phone exports pull straight into your site):</label>
+        <div class="gdoc-sync-row">
+          <input id="gdoc-url-gemini_interests" type="url" value="" placeholder="Paste https://docs.google.com/document/d/... for your Gemini Interests Google Doc">
+          <button class="button ghost" type="button" data-gdoc-save-btn="gemini_interests">Save Link</button>
+        </div>
+        <p class="gdoc-sync-status" id="gdoc-status-gemini_interests" role="status" aria-live="polite">
+          Ready · Export any Gemini chat on your phone to Google Docs, paste the Doc link here (or ingest a single exported Doc in Option B below), and click Sync to map topics straight onto your 216 website sections!
+        </p>
+      </div>
+    </article>'''
+
+    add_form = f'''<form class="wb-form wb-snap-target" id="wb-gemini-form" data-wb-table="geminiMappings">
+      <div class="wb-form-head">
+        <h3>00 · Option B — Ingest a One-Off Phone "Export to Docs" Link or Paste a Gemini Chat</h3>
+        <span class="wb-auth-pill" data-wb-auth-indicator>0-Token Auto-Router Active · Gemini API Optional</span>
+      </div>
+      <div class="wb-form-grid">
+        <label class="wb-wide" for="wb-gemini-export-url">One-off Google Doc link created by Gemini mobile's "Share &amp; export → Export to Docs" <small>(optional — pulls text into the box below &amp; appends to your master log)</small>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <input id="wb-gemini-export-url" type="url" style="flex:1 1 280px;" placeholder="https://docs.google.com/document/d/... (from Gemini phone Export to Docs)">
+            <button class="button ghost" type="button" id="wb-gemini-pull-doc-btn">📲 Pull Exported Google Doc</button>
+          </div>
+        </label>
+        <label for="wb-gemini-title">Topic / Conversation Title <small>(leave blank to auto-detect from chat)</small>
+          <input id="wb-gemini-title" name="title" type="text" maxlength="220" placeholder="e.g. Sodium-Ion Hard Carbon vs. LFP Cold-Weather Kinetics">
+        </label>
+        <label for="wb-gemini-intent">How should this appear on the website?
+          <select id="wb-gemini-intent" name="intent">{intent_opts}</select>
+        </label>
+        <label class="wb-wide wb-toggle" for="wb-gemini-auto-route">
+          <input id="wb-gemini-auto-route" name="autoRoute" type="checkbox" checked>
+          <span class="wb-toggle-track" aria-hidden="true"><span class="wb-toggle-thumb"></span></span>
+          <span class="wb-toggle-text"><strong>Auto-detect best Website Section across all 216 destinations</strong>
+          <small>Uncheck if you want to manually lock the exact Field → Subsection → Destination with the dropdowns below.</small></span>
+        </label>
+        <div class="wb-wide" id="wb-gemini-manual-cascade" hidden>
+          {_cascading_atlas_select("wb-gemini", "Manual Website")}
+        </div>
+        <label class="wb-wide" for="wb-gemini-raw">Exported Gemini conversation or interest notes <small>(separate multiple topics with <code>---</code> to map several at once)</small>
+          <textarea id="wb-gemini-raw" name="rawText" class="wb-auto-grow" rows="5" required placeholder="Paste exported Gemini text (or pull from a Google Doc above)..."></textarea>
+        </label>
+      </div>
+      <div class="wb-form-actions">
+        <button class="button primary" type="submit" id="wb-gemini-submit-zero">⚡ Map to Website Section (0 Tokens)</button>
+        <button class="button ghost" type="button" id="wb-gemini-submit-ai">✨ Map &amp; Summarize with Gemini API</button>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#9ddacf;margin-left:auto;">
+          <span>Quick re-route selected row:</span>
+          <select id="wb-gemini-reroute-select" style="max-width:260px;padding:6px 8px;border-radius:6px;background:#090c15;color:#eeeef7;border:1px solid #2b3248;">
+            <option value="">Choose a section to re-route…</option>
+            {all_leaf_opts}
+          </select>
+        </label>
+      </div>
+    </form>'''
+
+    table_html = (
+        '<div class="sports-table-wrap wb-studies-wrap" role="region" aria-label="Mapped Gemini interests and chats" tabindex="0">'
+        '<table id="workbench-gemini-table">'
+        '<caption>Gemini Phone Google Docs → Mapped Website Sections (live on target Atlas pages &amp; synced to SQLite)</caption>'
+        '<thead><tr><th scope="col">ID</th><th scope="col">Date</th><th scope="col">Conversation Topic, Summary &amp; Takeaways</th>'
+        '<th scope="col">Type</th><th scope="col">Mapped Website Section</th><th scope="col">Actions</th></tr></thead>'
+        f'<tbody id="wb-gemini-body">{"".join(rows_html)}</tbody></table></div>'
+    )
+
+    return _section(
+        "00",
+        "Gemini Mobile → Google Docs → Website Section Mapper",
+        "Export chats from Gemini on your phone to Google Docs, then sync & auto-map every topic straight onto its matching section of your website.",
+        "wb-gemini-mapper",
+        sync_box + add_form + table_html,
     )
 
 
@@ -528,7 +665,7 @@ def workbench_body(data: dict[str, Any], prefix: str = "../") -> str:
         <label for="wb-todo-category">Category<select id="wb-todo-category" name="category"><option value="Website">Website</option><option value="Database">Database</option><option value="Studies">Studies</option><option value="Athletics">Athletics</option><option value="Automation">Automation</option></select></label>
         <label for="wb-todo-priority">Priority<select id="wb-todo-priority" name="priority">{prio_options}</select></label>
         {_cascading_atlas_select("wb-todo", "To-Do")}
-        <label class="wb-wide" for="wb-todo-linkages">Interconnected Linkages <small>(optional Study/Theory/App IDs or Atlas paths)</small><input id="wb-todo-linkages" name="linkages" type="text" placeholder="e.g. ST-01-00, Gaming-and-Performance-Log/Athletics"></label>
+        <label class="wb-wide" for="wb-todo-linkages">Interconnected Linkages <small>(optional Study/Theory/App IDs or Atlas paths)</small><input id="wb-todo-linkages" name="linkages" type="text" placeholder="e.g. ST-01-00, Overall-Performance/Athletics"></label>
         <label class="wb-wide" for="wb-todo-notes">Implementation notes <small>(auto-grows)</small><textarea id="wb-todo-notes" name="notes" class="wb-auto-grow" rows="2" maxlength="2000" placeholder="Optional schema or UI note"></textarea></label>
       </div>
       <div class="wb-form-actions"><button class="button primary" type="submit">Save to-do +</button>
@@ -777,7 +914,8 @@ def workbench_body(data: dict[str, Any], prefix: str = "../") -> str:
           <h1>Theory first.<br>Apply &amp; <em>study.</em></h1>
           <p class="sports-deck">Built around the engineering triad: understand foundational <strong>Theory</strong> from first principles, engineer real-world <strong>Applications</strong>, and test empirical <strong>Studies</strong> with Pandas &amp; data — plus site to-dos, spontaneous rap bars, and voice memos.</p>
           <div class="toolbar">
-            <a class="button primary" href="#wb-study-form" data-wb-jump="wb-study-form">01 · Add Study</a>
+            <a class="button primary" href="#wb-gemini-form" data-wb-jump="wb-gemini-form">00 · Gemini → Site Map</a>
+            <a class="button ghost" href="#wb-study-form" data-wb-jump="wb-study-form">01 · Add Study</a>
             <a class="button ghost" href="#wb-theory-form" data-wb-jump="wb-theory-form">02 · Learn / Theory</a>
             <a class="button ghost" href="#wb-app-form" data-wb-jump="wb-app-form">03 · Applications</a>
             <a class="button ghost" href="#wb-todo-form" data-wb-jump="wb-todo-form">04 · Add To-Do</a>
@@ -787,8 +925,8 @@ def workbench_body(data: dict[str, Any], prefix: str = "../") -> str:
         </div>
         <aside class="wb-status-card" aria-label="Database status">
           <p class="eyebrow"><span class="status-dot"></span> Relational store active · <span data-wb-auth-indicator>🔒 Admin locked</span></p>
-          <h2>7 tables · SQLite + Admin Gate</h2>
-          <p>Backed by <code>records/workbench/workbench.db</code>. Click any 01–06 button to snap straight to its Add form, or press <strong>Unlock Admin</strong> to run Gemini 4 Argon, view submitter IP Indexes, and moderate rows.</p>
+          <h2>8 tables · SQLite + Gemini Doc Sync</h2>
+          <p>Backed by <code>records/workbench/workbench.db</code>. Export Gemini chats on your phone to Google Docs to auto-map interests onto the 216 site sections, or press <strong>Unlock Admin</strong> to run Gemini 4 Argon.</p>
           <div class="wb-export-bar">
             <button class="button primary" type="button" data-wb-auth-open>🔐 Unlock Admin</button>
             <button class="button ghost" type="button" id="wb-export-json">Export local additions · JSON ↓</button>
@@ -798,6 +936,7 @@ def workbench_body(data: dict[str, Any], prefix: str = "../") -> str:
         </aside>
       </header>
       {metrics}
+      {_gemini_mapper_section(data, prefix)}
       {_section("01", "To study with data (Engineering Triad · Step 3)", "Add a study above, sort by Date or Visit Rank, and hover/tap any Study link to inspect or Re-Study.", "wb-studies-title",
                 '<p>Each Study title below is an interactive PowerBI-style tooltip link: hover over it on desktop (or tap it on mobile) to view its target Atlas destination, full research question, visit count, Re-Study dataset scope (New Datasets and/or Updated Site Datasets), or <strong>▶ Run study now</strong> trigger. Adding a second study to an existing subsubsection automatically stacks a new Study Tab below the first one.</p>'
                 + study_form + study_table)}
@@ -835,6 +974,7 @@ python -B -m site_content.log_sync</pre>
         </details>
         {_downloads(1, [
             ("workbench.json", "Workbench DB · JSON"),
+            ("workbench-gemini-mappings.csv", "Gemini → Site mappings · CSV"),
             ("workbench-studies.csv", "Study queue · CSV"),
             ("workbench-todos.csv", "Wishlist to-dos · CSV"),
             ("workbench-lyrics.csv", "Rap lyrics · CSV"),
@@ -1184,10 +1324,10 @@ def site_completion_dashboard_content(root: Path, prefix: str = "../") -> tuple[
     inventory_rows = [
         ["Mental Map LaTeX Notebook (mental_map.tex)", f"{_num(total_words)} words · {_num(total_formulae)} equations", f"{total_headings} headings · {total_figures} figures", "Mental-Map/index.html"],
         ["Flagship Empirical Studies (Pandas + SVG + PDF)", "4 live studies + 3 queued (ST-01 to ST-07)", "Macro AI Iceberg, Alberta 2026, Gas Collusion, Sodium Batteries", "Workbench/index.html"],
-        ["Athletics & Health Telemetry Dashboards", "5 live SVG dashboards + 3 LaTeX overviews", "Running, Tempo, Swimming, Weightlifting, Sleep/Dreams, Diet/Calories", "Gaming-and-Performance-Log/index.html"],
-        ["Smash Bros & First-to-Four Sports Analytics", "86 fighter models + 13 basketball series (73 rounds)", "Rank Atlas, Score Atlas, Opponent Profiles, Series Scrubber, Rules PDF", "Smash/index.html"],
+        ["Athletics & Health Telemetry Dashboards", "6-pillar Overall Performance + 5 live SVG dashboards", "Finances, Stability, Time, Running, Swimming, Weightlifting, Sleep, Diet", "Overall-Performance/index.html"],
+        ["Smash Bros & First-to-Four Sports Analytics", "3-tab Smash Bros hub + 86 fighter models + 13 basketball series", "New Mains, Next Mains, 1v1 History, Rank/Score Atlases, Series Scrubber", "Sports-and-Entertainment/Gaming/Smash-Bros/index.html"],
         ["Language, Rap Catalog & LeetCode Explorers", "6 Rap bucket catalogs + 6 LeetCode topic catalogs", "Vocabulary MATTR-50, Feelings Wheel, AST Symbol Index", "Language-and-Programming/index.html"],
-        ["Relational SQLite Workbench (workbench.db)", "7 tables (Theory, Application, Study, Todo, Rap, Voice, Traffic)", "Unlock Admin gate, IP Index moderation, Google Docs 0-token sync", "Workbench/index.html"],
+        ["Relational SQLite Workbench (workbench.db)", "8 tables (Gemini Map, Theory, App, Study, Todo, Rap, Voice, Traffic)", "Gemini Phone → Google Doc mapper, Unlock Admin gate, 0-token log sync", "Workbench/index.html"],
     ]
 
     lede = (
@@ -1262,13 +1402,14 @@ def updates_dashboard_body(root: Path, athletics: dict[str, Any], health: dict[s
     diet_url = _gdoc_url("diet", "1q0g1iAhzHCSrEL0nxUQfW3FjZw5qJ8uj70WPVH2i5Ug")
     smash_url = _gdoc_url("smash_series", "1nD1anwy7vaR_V9K9LuIkL5CmEcPqMO7rog3yTbX_U9g")
     mm_url = _gdoc_url("mental_map", "15YE6fyNMoGA9JZlQnkiBG4rGtn4h4cP5gauPV2Wf_rw")
+    gemini_url = _gdoc_url("gemini_interests", "")
 
     docs_spec = [
         (
             "weightlifting",
             "01 · Weightlifting Log",
             "records/athletics/weightlifting/Weightlifting_Log.txt",
-            f"{prefix}Gaming-and-Performance-Log/Athletics/Weightlifting/index.html",
+            f"{prefix}Overall-Performance/Athletics/Weightlifting/index.html",
             athletics["weightlifting"]["summary"]["lastDate"],
             f"{athletics['weightlifting']['summary']['sessions']} sessions · {athletics['weightlifting']['summary']['sets']} working sets · {_num(athletics['weightlifting']['summary']['volume'])} lb volume",
             weight_url,
@@ -1278,7 +1419,7 @@ def updates_dashboard_body(root: Path, athletics: dict[str, Any], health: dict[s
             "running",
             "02 · Running Interval Log (I1 Loop)",
             "records/athletics/running/Interval_Data.txt",
-            f"{prefix}Gaming-and-Performance-Log/Athletics/Running/index.html",
+            f"{prefix}Overall-Performance/Athletics/Running/index.html",
             athletics["running"]["summary"]["lastDate"],
             f"{athletics['running']['summary']['sessions']} interval sessions · {athletics['running']['summary']['intervals']} loops",
             running_url,
@@ -1288,7 +1429,7 @@ def updates_dashboard_body(root: Path, athletics: dict[str, Any], health: dict[s
             "tempo",
             "03 · Running Tempo Log",
             "records/athletics/running/Tempo_Run_Log.txt",
-            f"{prefix}Gaming-and-Performance-Log/Athletics/Running/index.html#running-tempo",
+            f"{prefix}Overall-Performance/Athletics/Running/index.html#running-tempo",
             athletics["tempo"]["summary"]["lastDate"],
             f"{athletics['tempo']['summary']['runs']} tempo runs · {athletics['tempo']['summary']['kilometres']} km total",
             tempo_url,
@@ -1298,7 +1439,7 @@ def updates_dashboard_body(root: Path, athletics: dict[str, Any], health: dict[s
             "swimming",
             "04 · Swimming Log",
             "records/athletics/swimming/Swimming_Log.txt",
-            f"{prefix}Gaming-and-Performance-Log/Athletics/Swimming/index.html",
+            f"{prefix}Overall-Performance/Athletics/Swimming/index.html",
             athletics["swimming"]["summary"]["lastDate"],
             f"{athletics['swimming']['summary']['sessions']} swim sessions · {_num(athletics['swimming']['summary']['meters'])} m total",
             swim_url,
@@ -1308,7 +1449,7 @@ def updates_dashboard_body(root: Path, athletics: dict[str, Any], health: dict[s
             "sleep",
             "05 · Sleep & Dream Log (Dreams Admin-Protected)",
             "records/health/sleep/Sleep_and_Dream_Log.txt",
-            f"{prefix}Gaming-and-Performance-Log/Health/Sleep/index.html",
+            f"{prefix}Overall-Performance/Health/Sleep/index.html",
             health["sleep"]["summary"]["lastDate"],
             f"{health['sleep']['summary']['nights']} nights · {health['sleep']['summary']['averageHours']} h avg · {health['sleep']['summary']['dreams']} dreams",
             sleep_url,
@@ -1318,7 +1459,7 @@ def updates_dashboard_body(root: Path, athletics: dict[str, Any], health: dict[s
             "diet",
             "06 · Diet & Calorie Tracking Log",
             "records/health/diet/Diet_and_Calorie_Tracking.txt",
-            f"{prefix}Gaming-and-Performance-Log/Health/Diet/index.html",
+            f"{prefix}Overall-Performance/Health/Diet/index.html",
             health["diet"]["summary"]["lastDate"],
             f"{health['diet']['summary']['days']} days tracked · {health['diet']['summary']['averageDeficit']:+d} kcal/day avg deficit",
             diet_url,
@@ -1328,7 +1469,7 @@ def updates_dashboard_body(root: Path, athletics: dict[str, Any], health: dict[s
             "smash_series",
             "07 · Smash 1v1 Series Log (vs. Friends)",
             "records/athletics/smash/Smash_Series_Log.txt",
-            f"{prefix}Gaming-and-Performance-Log/Smash-Bros/1v1-History/index.html",
+            f"{prefix}Sports-and-Entertainment/Gaming/Smash-Bros/1v1-History/index.html",
             "2026-11-07",
             "113 1v1 games across 11 Series (78–35 · 69.0% win rate · +85 net stocks)",
             smash_url,
@@ -1338,7 +1479,7 @@ def updates_dashboard_body(root: Path, athletics: dict[str, Any], health: dict[s
             "coin_flip",
             "08 · Mario Coin Flip Decision & Override Log",
             "records/athletics/coin_flip/Coin_Flip_Log.txt",
-            f"{prefix}Gaming-and-Performance-Log/Coin-Flip/index.html",
+            f"{prefix}Overall-Performance/Coin-Flip/index.html",
             "2026-11-07",
             "8 decisions flipped · 50% gut-check override rate · Interactive 3D Mario Coin Flipper",
             _gdoc_url("coin_flip", ""),
@@ -1353,6 +1494,16 @@ def updates_dashboard_body(root: Path, athletics: dict[str, Any], health: dict[s
             "Sync study notes, LaTeX subsections, or reading notes from any Google Doc into Workbench & Mental Map",
             mm_url,
             "% atlas: Business-and-Economics/Macroeconomics/Fiscal-Policy (ST-09 synced)",
+        ),
+        (
+            "gemini_interests",
+            "10 · Gemini Phone Exports → Website Section Mapper",
+            "records/workbench/Gemini_Interests_Log.txt",
+            f"{prefix}Workbench/index.html#wb-gemini-mapper",
+            "2026-11-20",
+            "Sync Gemini 'Export to Docs' chats from your phone and auto-map every topic onto its 216-node Website Section",
+            gemini_url,
+            "2026-11-20 · Frame Advantage & Matchup Volatility → Sports-and-Entertainment/Gaming/Smash-Bros",
         ),
     ]
 

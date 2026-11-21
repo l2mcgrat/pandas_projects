@@ -9,12 +9,14 @@ ICONS = {
         "parts": (("a", "0%,100%{transform:scale(1)}50%{transform:scale(1.09)}", "32px 32px", "1.8s", "ease-in-out"),
                   ("b", "0%,100%{opacity:1}35%{opacity:.3}70%{opacity:.85}", "32px 32px", "1.8s", "ease-in-out")),
     },
-    "Gaming-and-Performance-Log": {
-        "draw": '<g class="a"><path d="M18 22h28l6 21c1 5-4 8-8 4l-6-6H26l-6 6c-4 4-9 1-8-4Z"/><path d="M23 27v12m-6-6h12"/>'
-                '<g class="b"><circle cx="41" cy="29" r="2"/><circle cx="46" cy="35" r="2"/></g></g>',
-        "parts": (("a", "0%,100%{transform:rotate(0deg)}20%{transform:rotate(-7deg)}40%{transform:rotate(6deg)}"
-                        "60%{transform:rotate(-4deg)}80%{transform:rotate(2deg)}", "32px 36px", "1.2s", "ease-in-out"),
-                  ("b", "0%,49%,100%{opacity:1}50%,74%{opacity:.15}", "43px 32px", "0.6s", "steps(1,end)")),
+    "Overall-Performance": {
+        "draw": '<polygon opacity=".45" points="32,8 53,20 53,44 32,56 11,44 11,20"/>'
+                '<path opacity=".35" d="M32 8v48M11 20l42 24M53 20 11 44"/>'
+                '<polygon class="a" points="32,14 48,23 45,41 32,50 16,40 18,22"/>'
+                '<circle class="b" cx="32" cy="32" r="3.4" fill="currentColor" stroke="none"/>',
+        "parts": (("a", "0%,100%{transform:scale(1) rotate(0deg)}38%{transform:scale(1.07,.95) rotate(3deg)}72%{transform:scale(.96,1.06) rotate(-2deg)}",
+                   "32px 32px", "2.3s", "ease-in-out"),
+                  ("b", "0%,100%{transform:scale(1);opacity:1}48%{transform:scale(1.42);opacity:.55}", "32px 32px", "2.3s", "ease-in-out")),
     },
     "Business-and-Economics": {
         "draw": '<g class="a"><rect x="12" y="20" width="40" height="30" rx="5"/><path d="M24 20v-7h16v7M12 32q20 12 40 0M28 35h8"/></g>',

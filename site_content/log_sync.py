@@ -42,6 +42,13 @@ from .coin_flip import (
     COIN_FLIP_SOURCE,
     parse_coin_flip,
 )
+from .gemini_log import (
+    GEMINI_LOG_COPY,
+    GEMINI_LOG_HEADER,
+    GEMINI_LOG_SOURCE,
+    parse_gemini_log,
+    repair_gemini_log_text,
+)
 
 
 @dataclass(frozen=True)
@@ -103,6 +110,12 @@ SPECS: dict[str, LogSpec] = {
         "Coin Flip Decision Log",
         "Header 'Coin Flip Decision Log'; date 'M/D/YYYY'; entries 'Question | Heads: OptA, Tails: OptB | Landed: Heads/Tails | Action: Followed/Overrode -> Final | Category: Cat | Note: Note'.",
         parse_coin_flip,
+    ),
+    "gemini_interests": LogSpec(
+        "gemini_interests", "Gemini_Interests_Log.txt", GEMINI_LOG_SOURCE, GEMINI_LOG_COPY,
+        GEMINI_LOG_HEADER,
+        "Header 'Gemini Interests & Chat Log'; freeform Gemini phone Export-to-Docs blocks separated by '---' or date lines, with optional 'Atlas: Field/Topic/Destination' and 'Intent: ...'.",
+        parse_gemini_log,
     ),
 }
 
@@ -400,6 +413,10 @@ def _repair_line(key: str, line: str, prev_nonempty: str) -> str:
 
 def repair_log_text(key: str, text: str) -> tuple[str, list[dict]]:
     """Apply zero-token deterministic repairs and return (repaired_text, changes)."""
+    if key == "gemini_interests":
+        repaired = repair_gemini_log_text(text)
+        changes = [{"line": 1, "before": "", "after": GEMINI_LOG_HEADER, "method": "rule-header"}] if repaired != text else []
+        return repaired, changes
     spec = SPECS[key]
     raw_lines = [re.sub(r"[\u200b\u200c\u200d\ufeff\xa0]", " ", ln) for ln in text.replace("\r\n", "\n").splitlines()]
     changes: list[dict] = []

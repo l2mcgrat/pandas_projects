@@ -57,8 +57,11 @@ NEW_PAGES = {
     "Language-and-Programming/Coding-Projects/Website-Changes/Upcoming-Changes/index.html",
     "Sports-and-Entertainment/Sports-Analytics/Predictions-and-Results/UFC-Predictions-vs-Outcomes/index.html",
     "Sports-and-Entertainment/Sports-Analytics/Predictions-and-Results/NBA-Predictions-vs-Outcomes/index.html",
-    "Gaming-and-Performance-Log/Coin-Flip/index.html",
-    *(f"Gaming-and-Performance-Log/Athletics/{name}/Overview/index.html" for name in ("Running", "Swimming", "Weightlifting")),
+    "Sports-and-Entertainment/Gaming/Smash-Bros/New-Smash-Mains/index.html",
+    "Sports-and-Entertainment/Gaming/Smash-Bros/Next-Smash-Mains/index.html",
+    "Sports-and-Entertainment/Gaming/Smash-Bros/1v1-History/index.html",
+    "Overall-Performance/Coin-Flip/index.html",
+    *(f"Overall-Performance/Athletics/{name}/Overview/index.html" for name in ("Running", "Swimming", "Weightlifting")),
     *(node.url for node in atlas.NODES.values() if node.depth),
 }
 NAVIGATION = ("Mental-Map/index.html", "Atlas/index.html", "Workbench/index.html", "Updates/index.html",
@@ -439,7 +442,7 @@ class IntegrationTests(unittest.TestCase):
         cls.paper = BeautifulSoup((cls.site / "Mental-Map/index.html").read_bytes().decode("utf-8"), "html.parser")
 
     def test_every_atlas_page_and_all_local_links_fragments_assets(self):
-        self.assertEqual(len(NEW_PAGES), 5 + 258 + 2 + 24)
+        self.assertEqual(len(NEW_PAGES), 5 + 258 + 2 + 27)
         self.assertEqual(set(self.manifest["pages"]), NEW_PAGES)
         self.assertEqual(self.manifest["atlasNodes"], 259)
         cache = {}
@@ -521,6 +524,22 @@ class IntegrationTests(unittest.TestCase):
                 page = self.site / (node.url if node.depth else "index.html")
                 soup = BeautifulSoup(page.read_text(encoding="utf-8"), "html.parser")
                 hexagon = soup.select_one("nav.hex-map")
+                if node.key == "Overall-Performance":
+                    self.assertIsNone(hexagon)
+                    cards = soup.select(".op-pillar-card")
+                    self.assertEqual(len(cards), 6)
+                    self.assertEqual(
+                        [local_target(self.site, page, card.select_one("h3 a")["href"])[0] for card in cards],
+                        [(self.site / child.url).resolve() for child in node.children],
+                    )
+                    mm_links = [
+                        local_target(self.site, page, a["href"])
+                        for a in soup.select("header.op-hero a[href]")
+                        if "Mental-Map" in a["href"]
+                    ]
+                    self.assertEqual(mm_links, [((self.site / "Mental-Map/index.html").resolve(), atlas.anchor(node))])
+                    self.assertIn(atlas.anchor(node), page_index(self.site / "Mental-Map/index.html", cache).ids)
+                    continue
                 outer = hexagon.select("a.hex-node:not(.node-mental-map)")
                 self.assertEqual({a["data-topic"] for a in outer}, positions)
                 self.assertEqual([local_target(self.site, page, a["href"])[0] for a in outer],

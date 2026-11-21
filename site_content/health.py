@@ -23,8 +23,8 @@ SOURCES = {
     "diet": "records/health/diet/Diet_and_Calorie_Tracking.txt",
 }
 EARLIER_COPIES = {
-    "sleep": "LiamMs_PandasProjects/Gaming-and-Performance-Log/Health/Sleep/Sleep_and_Dream_Log.txt",
-    "diet": "LiamMs_PandasProjects/Gaming-and-Performance-Log/Health/Diet/Diet_and_Calorie_Tracking.txt",
+    "sleep": "LiamMs_PandasProjects/Overall-Performance/Health/Sleep/Sleep_and_Dream_Log.txt",
+    "diet": "LiamMs_PandasProjects/Overall-Performance/Health/Diet/Diet_and_Calorie_Tracking.txt",
 }
 # Owner-stated context for October 2026, shown beside the charts, not inferred.
 OCTOBER_BMR = 2050

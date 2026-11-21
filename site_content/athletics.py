@@ -23,10 +23,10 @@ SOURCES = {
 # Earlier copies beside the local site preview. If one differs, the build stops rather
 # than silently ignoring an edit made there.
 EARLIER_COPIES = {
-    "running": "LiamMs_PandasProjects/Gaming-and-Performance-Log/Athletics/Running/Interval_Data.txt",
-    "tempo": "LiamMs_PandasProjects/Gaming-and-Performance-Log/Athletics/Running/Tempo_Run_Log.txt",
-    "swimming": "LiamMs_PandasProjects/Gaming-and-Performance-Log/Athletics/Swimming/Swimming_Log.txt",
-    "weightlifting": "LiamMs_PandasProjects/Gaming-and-Performance-Log/Athletics/Weightlifting/Weightlifting_Log.txt",
+    "running": "LiamMs_PandasProjects/Overall-Performance/Athletics/Running/Interval_Data.txt",
+    "tempo": "LiamMs_PandasProjects/Overall-Performance/Athletics/Running/Tempo_Run_Log.txt",
+    "swimming": "LiamMs_PandasProjects/Overall-Performance/Athletics/Swimming/Swimming_Log.txt",
+    "weightlifting": "LiamMs_PandasProjects/Overall-Performance/Athletics/Weightlifting/Weightlifting_Log.txt",
 }
 # Heaviest weight (least assistance for assisted lifts) managed for at least this many reps.
 REP_TARGETS = (10, 12)

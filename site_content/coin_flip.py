@@ -1,4 +1,4 @@
-"""Parse and render the Mario Coin Flip Decision & Override Lab (Gaming-and-Performance-Log/Coin-Flip).
+"""Parse and render the Mario Coin Flip Decision & Override Lab (Overall-Performance/Coin-Flip).
 
 Tracks every coin flip used to resolve a real-life decision, whether the coin landed
 Heads or Tails, and—crucially—whether Liam followed the coin's decision or overrode
@@ -17,8 +17,8 @@ import re
 from .athletics_views import _day, _downloads, _e, _metrics, _section, _table, _update_notes
 
 COIN_FLIP_SOURCE = "records/athletics/coin_flip/Coin_Flip_Log.txt"
-COIN_FLIP_COPY = "LiamMs_PandasProjects/Gaming-and-Performance-Log/Coin-Flip/Coin_Flip_Log.txt"
-COIN_FLIP_ROUTE = "Gaming-and-Performance-Log/Coin-Flip/index.html"
+COIN_FLIP_COPY = "LiamMs_PandasProjects/Overall-Performance/Coin-Flip/Coin_Flip_Log.txt"
+COIN_FLIP_ROUTE = "Overall-Performance/Coin-Flip/index.html"
 
 _DAY_RE = re.compile(r"^(\d{1,2})/(\d{1,2})/(20\d{2})$")
 _FLIP_PIPE_RE = re.compile(
@@ -64,7 +64,7 @@ def mario_coin_svg(size: int = 44, extra_class: str = "", uid: str = "1") -> str
 def mario_coin_floating_badge_html(prefix: str = "../", summary: dict | None = None) -> str:
     """Clickable dynamic Mario Coin icon (just the coin itself, no text description)."""
     return (
-        f'<a class="mario-coin-only-link atlas-hover" href="{_e(prefix)}Gaming-and-Performance-Log/Coin-Flip/index.html" '
+        f'<a class="mario-coin-only-link atlas-hover" href="{_e(prefix)}Overall-Performance/Coin-Flip/index.html" '
         f'aria-label="Coin Flip Decision Lab" title="Coin Flip Decision Lab">'
         f'{mario_coin_svg(48, "is-spinning", uid="hero-badge")}'
         '</a>'

@@ -18,19 +18,21 @@ from .atlas import ANCHORS, NODES, ROOT, walk
 from .atlas_tree import atlas_schema_script, atlas_tree_body
 from .atlas_views import (AI_COST_PAPER, AI_COST_STUDY, AI_COST_TAB, ALBERTA_PAPER, ALBERTA_STUDY, ALGORITHMS, ATLAS, CHANGE_LOG, COIN_FLIP, COMPLETION, CONTROL, DASHBOARD, DATABASE_LEAVES, DIET,
                           FEELINGS, GAS_PAPER, GAS_STUDY, GAS_TAB, GEN_TAX_PAPER, GEN_TAX_STUDY, GEN_TAX_TAB, GUIDE, HOSTED, LEETCODE, LEETCODE_LEAVES, MACRO_PAPER, MACRO_STUDY, NBA, PITCH,
-                          PREDICTIONS, QUANTUM, RAP_LEAVES, REMINDERS, REPORT, RULES, RUNNING, SLEEP, SMASH_1V1, SODIUM_PAPER, SODIUM_STUDY, SODIUM_TAB, SWIMMING, TRAFFIC, UFC, UPCOMING, UPDATES, VOCABULARY,
+                          PREDICTIONS, QUANTUM, RAP_LEAVES, REMINDERS, REPORT, RULES, RUNNING, SLEEP, SMASH_1V1, SMASH_HUB, SMASH_NEW_MAINS, SMASH_NEXT_MAINS, SODIUM_PAPER, SODIUM_STUDY, SODIUM_TAB, SWIMMING, TRAFFIC, UFC, UPCOMING, UPDATES, VOCABULARY,
                           WEIGHTLIFTING, WORKBENCH, branch_body, branch_stage, home_hero, leaf_body, prefix, premade_body, strip)
 from .basketball import export_rows, load_basketball
 from .career import career_body, resume_body
 from .catalog import leetcode_catalog, rap_catalog
 from .catalog_views import leetcode_content, rap_content
 from .coin_flip import COIN_FLIP_SOURCE, coin_flip_body, coin_flip_rows, load_coin_flip
+from .gemini_log import GEMINI_LOG_SOURCE, atlas_gemini_cards_html
 from .health import health_rows, load_health
 from .health_views import diet_body, sleep_body
-from .smash_series import SMASH_SERIES_SOURCE, load_smash_series, smash_series_body, smash_series_rows
+from .performance_views import load_human_performance, overall_performance_body, performance_rows
+from .smash_series import SMASH_SERIES_SOURCE, load_smash_mains_profiles, load_smash_series, smash_hub_body, smash_mains_rows, smash_series_body, smash_series_rows
 from .studies import load_studies, studies_rows
 from .studies_views import ai_cost_study_body, alberta_study_body, gas_study_body, gen_tax_study_body, macro_study_body, sodium_study_body
-from .workbench import load_workbench, workbench_rows
+from .workbench import gemini_mapping_rows, load_workbench, workbench_rows
 from .workbench_views import auth_dialog_html, completion_dashboard_body, database_leaf_content, reminders_dashboard_body, traffic_dashboard_body, updates_dashboard_body, workbench_body
 from .creators import FIRST_SECTION_ID, creators_html, scroll_cue_html
 from .icons import icon_svg, icons_css, require_complete
@@ -43,7 +45,28 @@ from .work_report import prepare_report, report_result
 HERE = Path(__file__).parent
 # Earlier public URLs keep working: each becomes a small forwarding page.
 REDIRECTS = {
-    "Gaming/index.html": "Gaming-and-Performance-Log/index.html",
+    "Gaming/index.html": "Sports-and-Entertainment/Gaming/index.html",
+    "Gaming-and-Performance-Log/index.html": "Overall-Performance/index.html",
+    "Gaming-and-Performance-Log/Coin-Flip/index.html": COIN_FLIP,
+    "Gaming-and-Performance-Log/Smash-Bros/index.html": SMASH_HUB,
+    "Gaming-and-Performance-Log/Smash-Bros/New-Smash-Mains/index.html": SMASH_NEW_MAINS,
+    "Gaming-and-Performance-Log/Smash-Bros/Next-Smash-Mains/index.html": SMASH_NEXT_MAINS,
+    "Gaming-and-Performance-Log/Smash-Bros/1v1-History/index.html": SMASH_1V1,
+    **{f"Gaming-and-Performance-Log/Smash-Bros/{leaf}/index.html": SMASH_HUB
+       for leaf in ("Mechanics-History", "Player-Statistics", "Character-Origins")},
+    **{f"Gaming-and-Performance-Log/Steam/{leaf}index.html": "Sports-and-Entertainment/Gaming/Steam/index.html"
+       for leaf in ("", "Favourites/", "Achievements-History/", "Combat-Platformers/", "Strategy/", "History/", "Shopping-Cart/")},
+    **{f"Gaming-and-Performance-Log/Nintendo/{leaf}index.html": "Sports-and-Entertainment/Gaming/Nintendo/index.html"
+       for leaf in ("", "All-Time-Greats/", "Mario-Sports/", "Console-Comparison/", "Controversy/", "History/", "Upcoming-Greats/")},
+    **{f"Gaming-and-Performance-Log/Athletics/{leaf}index.html": f"Overall-Performance/Athletics/{leaf}index.html"
+       for leaf in ("", "Running/", "Running/Overview/", "Swimming/", "Swimming/Overview/", "Weightlifting/", "Weightlifting/Overview/",
+                    "Training-Schedule/", "History/", "Future-Events/")},
+    **{f"Gaming-and-Performance-Log/Memory/{leaf}index.html": f"Overall-Performance/Memory/{leaf}index.html"
+       for leaf in ("", "Names-and-Places/", "Scientific-Concepts/", "Techniques/", "Meditation-Study/", "Quiz-Analytics/", "Information-Theory/")},
+    **{f"Gaming-and-Performance-Log/Health/{leaf}index.html": f"Overall-Performance/Health/{leaf}index.html"
+       for leaf in ("", "Sleep/", "Diet/", "Mentality/", "Information-Consumption/", "Analytics/", "Struggles-and-Setbacks/")},
+    **{f"Sports-and-Entertainment/Western-Productions/{leaf}index.html": "Sports-and-Entertainment/Gaming/index.html"
+       for leaf in ("", "SeriesGraph-Top-50/", "Adult-Animation/", "Comedians/", "Production-Process/", "History-of-Film/", "Controversies/")},
     "Economics/index.html": "Business-and-Economics/index.html",
     "Business/index.html": "Business-and-Economics/index.html",
     "Physics/index.html": "Science-and-Engineering/Physics/index.html",
@@ -188,9 +211,9 @@ def home_html() -> str:
     return shell("Ideas, connected", body, styles=("assets/creators.css",), scripts=("assets/creators.js", "assets/workbench.js"))
 
 
-def atlas_page(node, mental: dict[str, str], available) -> str:
+def atlas_page(node, mental: dict[str, str], available, gemini_mappings: tuple[dict, ...] | list[dict] = ()) -> str:
     """A field or topic hexagon page, or an outlined destination page."""
-    body = leaf_body(node, available) if not node.children else branch_body(node, mental, available)
+    body = leaf_body(node, available, gemini_mappings=gemini_mappings) if not node.children else branch_body(node, mental, available, gemini_mappings)
     return shell(node.title, body, node.depth)
 
 
@@ -226,8 +249,10 @@ def document_html(result: dict, title: str, depth: int, topic_links: str, downlo
             if node.path not in ANCHORS or ANCHORS[node.path] in topics:
                 continue
             if 1 <= node.depth <= 2:
-                topics[ANCHORS[node.path]] = (node.url, f'Explore {node.title} in the site atlas',
-                                              'Six linked destinations, each with its own animated hexagon.')
+                desc = ('Holistic 6-pillar human performance dashboard linking all 36 destinations.'
+                        if node.path == 'Overall-Performance'
+                        else 'Six linked destinations, each with its own animated hexagon.')
+                topics[ANCHORS[node.path]] = (node.url, f'Explore {node.title} in the site atlas', desc)
             elif node.path in HOSTED:
                 topics[ANCHORS[node.path]] = (node.url, f'Open the {node.title} page', 'A live reader or dashboard for this destination.')
         for heading in result['headings']:
@@ -487,23 +512,44 @@ def publish_portfolio(root: Path, site: Path, music: dict | None = None, code: d
     for name, rows in health_rows(health).items():
         write(assets / 'data' / f'health-{name}.csv', csv_text(rows))
     smash_series = load_smash_series(root)
+    smash_mains = load_smash_mains_profiles(root)
     write(assets / 'data' / 'smash-1v1-series.json', safe_json(smash_series))
     for name, rows in smash_series_rows(smash_series).items():
         write(assets / 'data' / f'{name}.csv', csv_text(rows))
+    for name, rows in smash_mains_rows(smash_mains).items():
+        write(assets / 'data' / f'{name}.csv', csv_text(rows))
     if (root / SMASH_SERIES_SOURCE).is_file():
-        write(site / 'Gaming-and-Performance-Log/Smash-Bros/1v1-History/Smash_Series_Log.txt',
-              (root / SMASH_SERIES_SOURCE).read_text(encoding='utf-8-sig'))
+        smash_raw = (root / SMASH_SERIES_SOURCE).read_text(encoding='utf-8-sig')
+        write(site / 'Sports-and-Entertainment/Gaming/Smash-Bros/Smash_Series_Log.txt', smash_raw)
+        write(site / 'Sports-and-Entertainment/Gaming/Smash-Bros/1v1-History/Smash_Series_Log.txt', smash_raw)
     coin_flip = load_coin_flip(root)
     write(assets / 'data' / 'coin-flip.json', safe_json(coin_flip))
     for name, rows in coin_flip_rows(coin_flip).items():
         write(assets / 'data' / f'{name}.csv', csv_text(rows))
     if (root / COIN_FLIP_SOURCE).is_file():
-        write(site / 'Gaming-and-Performance-Log/Coin-Flip/Coin_Flip_Log.txt',
+        write(site / 'Overall-Performance/Coin-Flip/Coin_Flip_Log.txt',
               (root / COIN_FLIP_SOURCE).read_text(encoding='utf-8-sig'))
+    for rel_src, rel_dst in (
+        ('records/athletics/running/Interval_Data.txt', 'Overall-Performance/Athletics/Running/Interval_Data.txt'),
+        ('records/athletics/running/Tempo_Run_Log.txt', 'Overall-Performance/Athletics/Running/Tempo_Run_Log.txt'),
+        ('records/athletics/swimming/Swimming_Log.txt', 'Overall-Performance/Athletics/Swimming/Swimming_Log.txt'),
+        ('records/athletics/weightlifting/Weightlifting_Log.txt', 'Overall-Performance/Athletics/Weightlifting/Weightlifting_Log.txt'),
+        ('records/health/sleep/Sleep_and_Dream_Log.txt', 'Overall-Performance/Health/Sleep/Sleep_and_Dream_Log.txt'),
+        ('records/health/diet/Diet_and_Calorie_Tracking.txt', 'Overall-Performance/Health/Diet/Diet_and_Calorie_Tracking.txt'),
+    ):
+        if (root / rel_src).is_file():
+            write(site / rel_dst, (root / rel_src).read_text(encoding='utf-8-sig'))
     workbench = load_workbench(root)
     write(assets / 'data' / 'workbench.json', safe_json(workbench))
     for name, rows in workbench_rows(workbench).items():
         write(assets / 'data' / f'workbench-{name}.csv', csv_text(rows))
+    write(assets / 'data' / 'workbench-gemini-mappings.csv', csv_text(gemini_mapping_rows(workbench)))
+    if (root / GEMINI_LOG_SOURCE).is_file():
+        write(site / 'Workbench/Gemini_Interests_Log.txt', (root / GEMINI_LOG_SOURCE).read_text(encoding='utf-8-sig'))
+    human_perf = load_human_performance(root, athletics, health, coin_flip, workbench)
+    write(assets / 'data' / 'overall-performance.json', safe_json(human_perf))
+    for name, rows in performance_rows(human_perf).items():
+        write(assets / 'data' / f'{name}.csv', csv_text(rows))
     studies = load_studies()
     for key, data in studies.items():
         write(assets / 'data' / f'studies-{key.replace("_", "-")}.json', safe_json(data))
@@ -570,18 +616,26 @@ def publish_portfolio(root: Path, site: Path, music: dict | None = None, code: d
                          styles=('assets/sports.css', 'assets/athletics.css', 'assets/workbench.css'),
                          scripts=('assets/workbench.js',)),
     }
-    pages.update({node.url: atlas_page(node, mental, available) for node in walk(ROOT) if node.depth})
+    gem_mappings = workbench.get('geminiMappings', [])
+    pages.update({node.url: atlas_page(node, mental, available, gem_mappings) for node in walk(ROOT) if node.depth})
+    pages['Overall-Performance/index.html'] = shell(
+        'Overall Performance',
+        overall_performance_body(human_perf, mental),
+        1,
+        styles=('assets/sports.css', 'assets/athletics.css', 'assets/workbench.css'),
+    )
     for path in LEETCODE_LEAVES + RAP_LEAVES:
         node = NODES[path]
         render, catalog = (leetcode_content, leetcode) if path in LEETCODE_LEAVES else (rap_content, rap)
         lede, content = render(path.rsplit('/', 1)[1], catalog, prefix(node))
-        pages[node.url] = shell(node.title, leaf_body(node, available, content, lede), node.depth, styles=('assets/catalog.css',))
+        pages[node.url] = shell(node.title, leaf_body(node, available, content, lede, gem_mappings), node.depth, styles=('assets/catalog.css',))
     for path in DATABASE_LEAVES:
         node = NODES[path]
         lede, content = database_leaf_content(path.rsplit('/', 1)[1], workbench, prefix(node))
-        pages[node.url] = shell(node.title, leaf_body(node, available, content, lede), node.depth,
+        pages[node.url] = shell(node.title, leaf_body(node, available, content, lede, gem_mappings), node.depth,
                                 styles=('assets/catalog.css',))
     series = NODES['Sports-and-Entertainment/Series-Hub']
+    smash_extras_present = (site / 'Smash/Rank-Atlas/index.html').is_file()
     hosted = {
         QUANTUM: quantum_html(root, site),
         ALGORITHMS: study_html(root, site, 'computation', 'Data structures & algorithms', 'study-computation', ALGORITHMS,
@@ -593,7 +647,7 @@ def publish_portfolio(root: Path, site: Path, music: dict | None = None, code: d
         PITCH: sports_document_html(root, site, 'creator-pitch', PITCH),
         DASHBOARD: shell('First to Four · Basketball series', basketball_body(basketball, _lead(DASHBOARD)), 3,
                          'assets/data/basketball-analysis.js', sports=True),
-        series.url: shell(series.title, sports_body(basketball, branch_stage(series, mental, available)), 2,
+        series.url: shell(series.title, sports_body(basketball, branch_stage(series, mental, available, gem_mappings)), 2,
                           'assets/data/basketball-analysis.js', sports=True),
         VOCABULARY: shell('Vocabulary explorer', _with_lead(vocabulary_body(music, section='Text Analysis', root='../../../'), _lead(VOCABULARY)),
                           3, music=True, analysis=True),
@@ -643,8 +697,32 @@ def publish_portfolio(root: Path, site: Path, music: dict | None = None, code: d
                           styles=('assets/sports.css', 'assets/athletics.css', 'assets/health.css'))
     hosted[DIET] = shell('Diet & calorie tracking', diet_body(health['diet'], athletics, _lead(DIET)), 3,
                          styles=('assets/sports.css', 'assets/athletics.css', 'assets/health.css'))
-    hosted[SMASH_1V1] = shell('Smash Bros · 1v1 Series History', smash_series_body(smash_series, _lead(SMASH_1V1)), 3,
-                              styles=('assets/sports.css', 'assets/athletics.css'))
+    smash_node = NODES['Sports-and-Entertainment/Gaming/Smash-Bros']
+    smash_gem_html = atlas_gemini_cards_html(smash_node.path, gem_mappings, prefix(smash_node))
+    hosted[SMASH_HUB] = shell(
+        'Smash Bros · Mains & 1v1 Hub',
+        smash_hub_body(smash_mains, smash_series, _lead(SMASH_HUB), active_tab='new-mains', depth=3, smash_extras=smash_extras_present).replace('</main>', smash_gem_html + '</main>'),
+        3,
+        styles=('assets/sports.css', 'assets/athletics.css', 'assets/workbench.css'),
+    )
+    hosted[SMASH_NEW_MAINS] = shell(
+        'Smash Bros · New Smash Mains Tab',
+        smash_hub_body(smash_mains, smash_series, _lead(SMASH_NEW_MAINS, 'New Smash Mains'), active_tab='new-mains', depth=4, smash_extras=smash_extras_present),
+        4,
+        styles=('assets/sports.css', 'assets/athletics.css', 'assets/workbench.css'),
+    )
+    hosted[SMASH_NEXT_MAINS] = shell(
+        'Smash Bros · Next Smash Mains Tab',
+        smash_hub_body(smash_mains, smash_series, _lead(SMASH_NEXT_MAINS, 'Next Smash Mains'), active_tab='next-mains', depth=4, smash_extras=smash_extras_present),
+        4,
+        styles=('assets/sports.css', 'assets/athletics.css', 'assets/workbench.css'),
+    )
+    hosted[SMASH_1V1] = shell(
+        'Smash Bros · 1v1 Series History Tab',
+        smash_series_body(smash_series, _lead(SMASH_1V1, '1v1 History'), depth=4),
+        4,
+        styles=('assets/sports.css', 'assets/athletics.css'),
+    )
     hosted[COIN_FLIP] = shell('Mario Coin Decision & Override Lab', coin_flip_body(coin_flip, _lead(COIN_FLIP, 'Coin Flip Decision Lab')), 2,
                               styles=('assets/sports.css', 'assets/athletics.css'))
     hosted[MACRO_STUDY] = shell('Economic Growth · The AI Iceberg Index', macro_study_body(studies['macro'], _lead(MACRO_STUDY)), 3,

@@ -24,6 +24,7 @@ import wave
 
 from .atlas import NODES
 from .catalog import RAP_PAGES
+from .gemini_log import VALID_INTENTS, load_gemini_log
 
 WORKBENCH_ROUTE = "Workbench/index.html"
 SEED_PATH = "records/workbench/workbench.json"
@@ -164,6 +165,19 @@ CREATE TABLE IF NOT EXISTS reabs_reminders (
     completed_on TEXT,
     hours_spent REAL NOT NULL DEFAULT 0.0
 );
+
+CREATE TABLE IF NOT EXISTS gemini_mappings (
+    id TEXT PRIMARY KEY,
+    created_on TEXT NOT NULL,
+    title TEXT NOT NULL,
+    atlas_path TEXT NOT NULL,
+    intent TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    takeaways TEXT NOT NULL DEFAULT '',
+    linkages TEXT NOT NULL DEFAULT '',
+    source_doc TEXT NOT NULL DEFAULT 'Gemini_Interests_Log.txt',
+    status TEXT NOT NULL DEFAULT 'mapped'
+);
 """.strip()
 
 DEFAULT_SEED: dict[str, Any] = {
@@ -288,7 +302,7 @@ DEFAULT_SEED: dict[str, Any] = {
             "parentId": None,
             "createdOn": "2026-10-25",
             "title": "Calorie Intake & Deficit vs. Weightlifting Strength Rate-of-Change",
-            "atlasPath": "Gaming-and-Performance-Log/Athletics/Weightlifting",
+            "atlasPath": "Overall-Performance/Athletics/Weightlifting",
             "question": (
                 "Do my lifting numbers, top-set Epley 1RM, 10+/12+ rep-target progression, and session-over-session "
                 "rate of strength increase (d(Volume)/dt and d(1RM)/dt) go up or down based on same-day and lagged "
@@ -296,11 +310,11 @@ DEFAULT_SEED: dict[str, Any] = {
             ),
             "dataset": "Internal Site Data: records/athletics/weightlifting/Weightlifting_Log.txt + records/health/diet/Diet_and_Calorie_Tracking.txt + Sleep_and_Dream_Log.txt",
             "status": "queued",
-            "studyRoute": "Gaming-and-Performance-Log/Athletics/Weightlifting/index.html",
+            "studyRoute": "Overall-Performance/Athletics/Weightlifting/index.html",
             "paperRoute": None,
             "clicks": 11,
             "chartTypes": "clustered_column,line,box_whisker",
-            "linkages": "AP-03,VN-02,Gaming-and-Performance-Log/Health/Diet",
+            "linkages": "AP-03,VN-02,Overall-Performance/Health/Diet",
             "notes": "Queued cross-section study using internal site athletics + calorie tracking logs once additional training weeks accumulate.",
         },
         {
@@ -468,7 +482,7 @@ DEFAULT_SEED: dict[str, Any] = {
             "createdOn": "2026-10-25",
             "domain": "Human Performance & Biomechanics",
             "title": "Autoregulated Progressive Overload Under a Caloric Deficit",
-            "atlasPath": "Gaming-and-Performance-Log/Athletics/Weightlifting",
+            "atlasPath": "Overall-Performance/Athletics/Weightlifting",
             "systemDesign": "Combine daily TDEE/consumption logs with 10+ and 12+ rep-target thresholds to time deloads and carbohydrate refeeds.",
             "societalBenefit": "Preserves lean muscle mass and central nervous system recovery during sustained fat-loss phases.",
             "status": "queued",
@@ -512,7 +526,7 @@ DEFAULT_SEED: dict[str, Any] = {
             "title": "Hybrid Google Drive / local log sync with zero-token rule repair + single-line Gemini fallback",
             "category": "Automation",
             "priority": "high",
-            "atlasPath": "Gaming-and-Performance-Log/Athletics",
+            "atlasPath": "Overall-Performance/Athletics",
             "status": "done",
             "notes": "python -B -m site_content.log_sync repairs common paste slips deterministically before touching any API tokens.",
         },
@@ -552,7 +566,7 @@ DEFAULT_SEED: dict[str, Any] = {
             "title": "Redact start pin and street names from Tempo1.png and add to the Running dashboard",
             "category": "Athletics",
             "priority": "medium",
-            "atlasPath": "Gaming-and-Performance-Log/Athletics/Running",
+            "atlasPath": "Overall-Performance/Athletics/Running",
             "status": "planned",
             "notes": "Original screenshot is git-ignored until redacted like interval_track_1.png.",
         },
@@ -562,7 +576,7 @@ DEFAULT_SEED: dict[str, Any] = {
             "title": "Log timed 5x50 m, 10x50 m and 5x100 m swim sets once pool-safe watch arrives",
             "category": "Athletics",
             "priority": "low",
-            "atlasPath": "Gaming-and-Performance-Log/Athletics/Swimming",
+            "atlasPath": "Overall-Performance/Athletics/Swimming",
             "status": "planned",
             "notes": "Keep distance-only sessions intact and add set-window split columns.",
         },
@@ -643,7 +657,7 @@ DEFAULT_SEED: dict[str, Any] = {
                 "the weekly deficit right around 4,000 kcal."
             ),
             "summary": "Cross-links October calorie balance (~577 kcal/day average deficit) with lifting rep-target progression.",
-            "atlasPath": "Gaming-and-Performance-Log/Health/Diet",
+            "atlasPath": "Overall-Performance/Health/Diet",
             "status": "processed",
         },
     ],
@@ -709,6 +723,41 @@ DEFAULT_SEED: dict[str, Any] = {
 }
 
 
+def _migrate_atlas_path(path: str) -> str:
+    """Normalize legacy Gaming-and-Performance-Log and Western-Productions paths to the new Atlas layout."""
+    if not path:
+        return path
+    if path in NODES:
+        return path
+    if path == "Gaming-and-Performance-Log":
+        return "Overall-Performance"
+    if path.startswith("Gaming-and-Performance-Log/Smash-Bros"):
+        return "Sports-and-Entertainment/Gaming/Smash-Bros"
+    if path.startswith("Gaming-and-Performance-Log/Steam"):
+        return "Sports-and-Entertainment/Gaming/Steam"
+    if path.startswith("Gaming-and-Performance-Log/Nintendo"):
+        return "Sports-and-Entertainment/Gaming/Nintendo"
+    if path.startswith("Gaming-and-Performance-Log/"):
+        cand = "Overall-Performance/" + path.split("/", 1)[1]
+        if cand in NODES:
+            return cand
+    if path.startswith("Sports-and-Entertainment/Western-Productions"):
+        return "Sports-and-Entertainment/Gaming"
+    return path
+
+
+def _migrate_route(route: str | None) -> str | None:
+    if not route:
+        return route
+    if route.startswith("Gaming-and-Performance-Log/Athletics/"):
+        return "Overall-Performance/" + route.split("/", 1)[1]
+    if route.startswith("Gaming-and-Performance-Log/Health/"):
+        return "Overall-Performance/" + route.split("/", 1)[1]
+    if route.startswith("Gaming-and-Performance-Log/Smash-Bros/"):
+        return "Sports-and-Entertainment/Gaming/Smash-Bros/" + route.split("Smash-Bros/", 1)[1]
+    return route
+
+
 def validate_workbench(data: dict[str, Any]) -> dict[str, Any]:
     """Validate every table row against the site outline and allowed enums."""
     if set(RAP_PAGES) != RAP_BUCKET_SLUGS:
@@ -719,26 +768,45 @@ def validate_workbench(data: dict[str, Any]) -> dict[str, Any]:
             "chartTypes": "auto",
             "linkages": "",
             **row,
+            "atlasPath": _migrate_atlas_path(row.get("atlasPath", "")),
+            "studyRoute": _migrate_route(row.get("studyRoute")),
             "clicks": int(row.get("clicks", 0)),
         }
         for row in data.get("studyQueue", [])
     ]
     theory = [
-        {"linkages": "", **row}
+        {"linkages": "", **row, "atlasPath": _migrate_atlas_path(row.get("atlasPath", ""))}
         for row in data.get("theoryQueue", DEFAULT_SEED["theoryQueue"])
     ]
     applications = [
-        {"linkages": "", **row}
+        {"linkages": "", **row, "atlasPath": _migrate_atlas_path(row.get("atlasPath", ""))}
         for row in data.get("applicationsQueue", DEFAULT_SEED["applicationsQueue"])
     ]
     traffic = data.get("siteTraffic", DEFAULT_SEED["siteTraffic"])
     todos = [
-        {"linkages": "", **row}
+        {"linkages": "", **row, "atlasPath": _migrate_atlas_path(row.get("atlasPath", ""))}
         for row in data.get("wishlistTodos", [])
     ]
     lyrics = data.get("rapLyrics", [])
-    voices = data.get("voiceNotes", [])
+    voices = [
+        {**row, "atlasPath": _migrate_atlas_path(row.get("atlasPath", ""))}
+        for row in data.get("voiceNotes", [])
+    ]
     reabs = data.get("reabsReminders", DEFAULT_SEED["reabsReminders"])
+    gemini_mappings = []
+    for row in data.get("geminiMappings", []):
+        tk = row.get("takeaways", [])
+        tk_str = " || ".join(tk) if isinstance(tk, list) else str(tk or "")
+        tk_list = [s.strip() for s in tk_str.split("||") if s.strip()]
+        gemini_mappings.append({
+            "linkages": "",
+            "sourceDoc": "Gemini_Interests_Log.txt",
+            "status": "mapped",
+            **row,
+            "atlasPath": _migrate_atlas_path(row.get("atlasPath", "")),
+            "takeaways": tk_list,
+            "takeawaysStr": tk_str,
+        })
     seen_ids: set[str] = set()
 
     def check_id(raw_id: str) -> None:
@@ -790,6 +858,12 @@ def validate_workbench(data: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(f"REABS {row['id']} has invalid urgency {row['urgency']!r}")
         if row["status"] not in ("active", "completed", "muted"):
             raise ValueError(f"REABS {row['id']} has invalid status {row['status']!r}")
+    for row in gemini_mappings:
+        check_id(row["id"])
+        if row["atlasPath"] not in NODES:
+            raise ValueError(f"Gemini mapping {row['id']} references unknown atlas node {row['atlasPath']!r}")
+        if row["intent"] not in VALID_INTENTS:
+            raise ValueError(f"Gemini mapping {row['id']} has invalid intent {row['intent']!r}")
 
     summary = {
         "studies": len(studies),
@@ -813,6 +887,8 @@ def validate_workbench(data: dict[str, Any]) -> dict[str, Any]:
         "reabsActive": sum(r["status"] == "active" for r in reabs),
         "reabsCompleted": sum(r["status"] == "completed" for r in reabs),
         "reabsHoursTotal": round(sum(float(r.get("hoursSpent", 0.0)) for r in reabs), 2),
+        "geminiMappings": len(gemini_mappings),
+        "geminiDestinations": len({m["atlasPath"] for m in gemini_mappings}),
     }
     return {
         "schemaVersion": data.get("schemaVersion", 1),
@@ -830,6 +906,7 @@ def validate_workbench(data: dict[str, Any]) -> dict[str, Any]:
         "rapLyrics": lyrics,
         "voiceNotes": voices,
         "reabsReminders": reabs,
+        "geminiMappings": gemini_mappings,
         "summary": summary,
         "schemaSql": SCHEMA_SQL,
     }
@@ -839,7 +916,7 @@ def sync_sqlite(db_path: Path, data: dict[str, Any]) -> None:
     """Materialize the validated workbench tables into a relational SQLite database."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(db_path)) as conn:
-        for tbl in ("study_queue", "theory_queue", "applications_queue", "wishlist_todos", "rap_lyrics", "voice_notes", "site_traffic", "reabs_reminders"):
+        for tbl in ("study_queue", "theory_queue", "applications_queue", "wishlist_todos", "rap_lyrics", "voice_notes", "site_traffic", "reabs_reminders", "gemini_mappings"):
             conn.execute(f"DROP TABLE IF EXISTS {tbl}")
         conn.executescript(SCHEMA_SQL)
         conn.executemany(
@@ -884,11 +961,16 @@ def sync_sqlite(db_path: Path, data: dict[str, Any]) -> None:
             ":phoneNumber, :phoneSource, :reasoning, :defaultEmail, :extraEmails, :smsEnabled, :remindersEnabled, :status, :completedOn, :hoursSpent)",
             data["reabsReminders"],
         )
+        conn.executemany(
+            "INSERT INTO gemini_mappings (id, created_on, title, atlas_path, intent, summary, takeaways, linkages, source_doc, status) "
+            "VALUES (:id, :createdOn, :title, :atlasPath, :intent, :summary, :takeawaysStr, :linkages, :sourceDoc, :status)",
+            data["geminiMappings"],
+        )
         conn.commit()
 
 
 def load_workbench(root: Path) -> dict[str, Any]:
-    """Load records/workbench/workbench.json (creating from DEFAULT_SEED if absent) and sync SQLite."""
+    """Load records/workbench/workbench.json (creating from DEFAULT_SEED if absent), merge Gemini log, and sync SQLite."""
     seed_file = root / SEED_PATH
     if seed_file.is_file():
         raw = json.loads(seed_file.read_text(encoding="utf-8"))
@@ -896,9 +978,34 @@ def load_workbench(root: Path) -> dict[str, Any]:
         seed_file.parent.mkdir(parents=True, exist_ok=True)
         raw = DEFAULT_SEED
         seed_file.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    validated = validate_workbench(raw)
+    gemini_log = load_gemini_log(root)
+    existing_gemini = list(raw.get("geminiMappings", []))
+    existing_ids = {row.get("id") for row in existing_gemini}
+    for entry in gemini_log["entries"]:
+        if entry["id"] not in existing_ids:
+            existing_gemini.append(entry)
+    raw_merged = {**raw, "geminiMappings": existing_gemini}
+    validated = validate_workbench(raw_merged)
+    validated["geminiLogSource"] = gemini_log["source"]
     sync_sqlite(root / SQLITE_PATH, validated)
     return validated
+
+
+def gemini_mapping_rows(data: dict[str, Any]) -> list[dict[str, Any]]:
+    return [
+        {
+            "id": m["id"],
+            "createdOn": m["createdOn"],
+            "title": m["title"],
+            "atlasPath": m["atlasPath"],
+            "intent": m["intent"],
+            "summary": m["summary"],
+            "takeaways": m["takeawaysStr"],
+            "sourceDoc": m["sourceDoc"],
+            "status": m["status"],
+        }
+        for m in data.get("geminiMappings", [])
+    ]
 
 
 def workbench_rows(data: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:

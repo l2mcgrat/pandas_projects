@@ -1,8 +1,8 @@
-"""Parse and render the 1v1 Smash Series Log (Gaming-and-Performance-Log/Smash-Bros/1v1-History).
+"""Parse and render the Smash Bros 3-tab hub (Sports-and-Entertainment/Gaming/Smash-Bros).
 
-Follows the bracket notation ``Character vs. Opponent - (stock_diff, percentage)`` and the
-scoring rules from ``next_smash_mains_discovery.py`` (with ``max_percentage = 200.0`` and
-matchup multipliers from ``matchup_chart.csv``).
+Unites New Smash Mains (Rounds 1–23), Next Smash Mains Discovery, and 1v1 History
+(bracket notation ``Character vs. Opponent - (stock_diff, percentage)`` scored with
+``next_smash_mains_discovery.py`` and ``matchup_chart.csv`` multipliers) as final-layer tabs.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ SMASH_SERIES_GDOC_ID = "1nD1anwy7vaR_V9K9LuIkL5CmEcPqMO7rog3yTbX_U9g"
 def _signed(val: float) -> str:
     return f"+{val:g}" if val >= 0 else f"{val:g}"
 SMASH_SERIES_SOURCE = "records/athletics/smash/Smash_Series_Log.txt"
-SMASH_SERIES_COPY = "LiamMs_PandasProjects/Gaming-and-Performance-Log/Smash-Bros/1v1-History/Smash_Series_Log.txt"
+SMASH_SERIES_COPY = "LiamMs_PandasProjects/Sports-and-Entertainment/Gaming/Smash-Bros/1v1-History/Smash_Series_Log.txt"
 MAX_PERCENTAGE = 200.0
 
 _DAY_RE = re.compile(r"^(\d{1,2})/(\d{1,2})/(20\d{2})(?:\s*-\s*(.+))?$")
@@ -452,21 +452,19 @@ def _fighter_leaderboard_svg(fighters: list[dict]) -> str:
     )
 
 
-def smash_series_body(data: dict, lead: str = "") -> str:
+def smash_series_body(data: dict, lead: str = "", depth: int = 3) -> str:
+    root_up = "../" * depth
     s = data["summary"]
-    series_list = data["series"]
-    fighters = data["fighters"]
-    opponents = data["opponents"]
-    matches = data["matches"]
-
     deck = (
         f"{s['matches']} recorded 1v1 games across {s['seriesCount']} King-of-the-Hill Series ({_day(s['firstDate'])} → {_day(s['lastDate'])}): "
         f"{s['wins']}–{s['losses']} ({s['winRate']}%) match record, {_signed(s['netStocks'])} net stocks, and {s['totalAdjustedScore']:.2f} Next_Smash_Mains_Discovery points."
     )
+    hub_href = "../index.html" if depth == 4 else "index.html"
     actions = (
+        f'<a class="button ghost" href="{hub_href}">← All 3 Smash Bros Tabs</a>'
         '<a class="button primary" href="#smash-series-progression-title">Series progression</a>'
         '<a class="button ghost" href="#smash-fighter-leaderboard-title">Fighter leaderboard</a>'
-        '<a class="button ghost" href="../../../Smash/index.html">Smash Mains Discovery ↗</a>'
+        f'<a class="button ghost" href="{root_up}Smash/index.html">Smash Mains Discovery ↗</a>'
         '<a class="button ghost" href="#smash_series-update">Sync Google Doc ↓</a>'
     )
     art = (
@@ -475,6 +473,20 @@ def smash_series_body(data: dict, lead: str = "") -> str:
         f'<span class="split-Back"><strong>{s["seriesWins"]}–{s["seriesLosses"]}–{s["seriesTies"]}</strong>Series W–L–T</span>'
         f'<span class="split-Shoulders"><strong>{_signed(s["netStocks"])}</strong>net stocks</span></div>'
     )
+    inner = _smash_1v1_sections(data, depth)
+    return f'''<main id="main-content" class="collection-page sports-page athletics-page">{lead}
+      <header class="sports-hero"><div class="sports-hero-copy"><p class="sports-kicker">Smash Bros · Tab 03 · 1v1 Series History <span>vs. Owen · King-of-the-Hill</span></p>
+      <h1>Winner stays on.<br>Every stock <em>scored.</em></h1><p class="sports-deck">{_e(deck)}</p><div class="toolbar">{actions}</div></div>{art}</header>
+      {inner}
+    </main>'''
+
+
+def _smash_1v1_sections(data: dict, depth: int = 3) -> str:
+    s = data["summary"]
+    series_list = data["series"]
+    fighters = data["fighters"]
+    opponents = data["opponents"]
+    matches = data["matches"]
     metrics = _metrics([
         ("1v1 Match record", f"{s['wins']}–{s['losses']} ({s['winRate']}%)", f"{s['matches']} games across {s['datesCount']} match days vs. Owen"),
         ("Series record", f"{s['seriesWins']}–{s['seriesLosses']}–{s['seriesTies']}", f"{s['seriesWins']} Series wins, {s['seriesTies']} tie (11/1 S1, +7 net stocks)"),
@@ -550,10 +562,7 @@ def smash_series_body(data: dict, lead: str = "") -> str:
         '</div></article>'
     )
 
-    return f'''<main id="main-content" class="collection-page sports-page athletics-page">{lead}
-      <header class="sports-hero"><div class="sports-hero-copy"><p class="sports-kicker">Smash Bros · 1v1 Series History <span>vs. Owen · King-of-the-Hill</span></p>
-      <h1>Winner stays on.<br>Every stock <em>scored.</em></h1><p class="sports-deck">{_e(deck)}</p><div class="toolbar">{actions}</div></div>{art}</header>
-      {metrics}
+    return f'''{metrics}
       {formula_card}
       {_section("01", "Series-by-series progression", f"{s['seriesCount']} King-of-the-Hill Series ({s['seriesWins']}W–{s['seriesLosses']}L–{s['seriesTies']}T).", "smash-series-progression-title",
                 _series_chart_svg(series_list)
@@ -570,6 +579,242 @@ def smash_series_body(data: dict, lead: str = "") -> str:
       <section class="sports-section sports-method" aria-labelledby="smash-series-method-title"><p class="sports-kicker">The evidence desk</p><h2 id="smash-series-method-title">How these numbers are made.</h2>
       <ul><li>Source: <code>{_e(data["source"]["path"])}</code>, synced directly from Google Docs (<code>1nD1anwy7vaR_V9K9LuIkL5CmEcPqMO7rog3yTbX_U9g</code>).</li>
       <li>Bracket notation <code>(stock_diff, percentage)</code> is scored with the exact <code>Round._score_match</code> formula from <code>next_smash_mains_discovery.py</code> and <code>matchup_chart.csv</code>.</li></ul>
-      {_downloads(3, [("smash-1v1-series.json", "1v1 Series log · JSON"), ("smash-1v1-matches.csv", "All 113 matches · CSV"), ("smash-1v1-fighters.csv", "Fighter leaderboard · CSV")])}</section>
-      {_update_notes("smash_series", data, '<li>Add a date line like <code>11/8/2026 - Owen</code>, a <code>Series 1</code> line, then match lines like <code>Ridley vs. Hero - (2, 115)</code>.</li>')}
+      {_downloads(depth, [("smash-1v1-series.json", "1v1 Series log · JSON"), ("smash-1v1-matches.csv", "All 113 matches · CSV"), ("smash-1v1-fighters.csv", "Fighter leaderboard · CSV")])}</section>
+      {_update_notes("smash_series", data, '<li>Add a date line like <code>11/8/2026 - Owen</code>, a <code>Series 1</code> line, then match lines like <code>Ridley vs. Hero - (2, 115)</code>.</li>', depth=depth)}'''
+
+
+def _read_ranking_csv(path: Path) -> list[dict]:
+    if not path.is_file():
+        return []
+    rows = []
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        for row in csv.DictReader(handle):
+            char = str(row.get("Character") or "").strip()
+            if not char:
+                continue
+            rows.append({
+                "character": char,
+                "slug": fighter_slug(char),
+                "score": round(float(row.get("Score") or 0.0), 3),
+                "rank": int(float(row.get("Rank") or (len(rows) + 1))),
+            })
+    rows.sort(key=lambda r: (r["rank"], -r["score"], r["character"]))
+    return rows
+
+
+def load_smash_mains_profiles(root: Path) -> dict:
+    """Load New Smash Mains and Next Smash Mains overall ranking profiles for the 3-tab Smash Bros destination."""
+    new_dir = root / "records" / "new_smash_mains_records"
+    next_dir = root / "records" / "next_smash_mains_records"
+    new_rows = _read_ranking_csv(new_dir / "overall_ranking_profile.csv")
+    next_rows = _read_ranking_csv(next_dir / "overall_ranking_profile.csv")
+    new_rounds = len(list(new_dir.glob("round_*_records.csv"))) + (2 if (new_dir / "rounds_1_and_2_records.csv").is_file() else 0)
+    next_rounds = len(list(next_dir.glob("round_*_records.csv")))
+    next_elims = len(list(next_dir.glob("elimination_*_records.csv")))
+    return {
+        "newMains": {
+            "fighters": new_rows,
+            "count": len(new_rows),
+            "rounds": new_rounds or 23,
+            "leader": new_rows[0] if new_rows else {"character": "Link", "score": 0.0, "rank": 1},
+            "medianScore": round(new_rows[len(new_rows) // 2]["score"], 2) if new_rows else 0.0,
+        },
+        "nextMains": {
+            "fighters": next_rows,
+            "count": len(next_rows),
+            "rounds": next_rounds or 10,
+            "eliminations": next_elims or 8,
+            "leader": next_rows[0] if next_rows else {"character": "Byleth", "score": 0.0, "rank": 1},
+            "medianScore": round(next_rows[len(next_rows) // 2]["score"], 2) if next_rows else 0.0,
+        },
+    }
+
+
+def smash_mains_rows(mains_data: dict) -> dict[str, list[dict]]:
+    return {
+        "smash-new-mains": mains_data["newMains"]["fighters"],
+        "smash-next-mains": mains_data["nextMains"]["fighters"],
+    }
+
+
+def _top_fighters_svg(fighters: list[dict], uid: str, title: str, subtitle: str, bar_color: str) -> str:
+    top = fighters[:16]
+    if not top:
+        return ""
+    max_score = max(10.0, max(f["score"] for f in top))
+    left, width = 185.0, 465.0
+    height = 68 + len(top) * 28
+    parts = [
+        f'<title id="{_e(uid)}-svg-title">{_e(title)}</title>',
+        f'<desc id="{_e(uid)}-svg-desc">{_e(subtitle)}</desc>',
+    ]
+    for k in range(5):
+        val = round(max_score * k / 4)
+        tx = left + (val / max_score) * width
+        parts.append(
+            f'<line class="chart-grid" x1="{tx:.1f}" x2="{tx:.1f}" y1="30" y2="{height - 24}"/>'
+            f'<text x="{tx:.1f}" y="20" text-anchor="middle">{val} pts</text>'
+        )
+    for idx, f in enumerate(top):
+        y = 38 + idx * 28
+        w = max(2.0, (f["score"] / max_score) * width)
+        lbl = f"#{f['rank']} {f['character']}"
+        val_txt = f"{f['score']:.2f} pts"
+        parts.append(
+            f'<text x="{left - 10:.1f}" y="{y + 14:.1f}" text-anchor="end">{_e(lbl)}</text>'
+            f'<rect fill="{_e(bar_color)}" x="{left:.1f}" y="{y:.1f}" width="{w:.1f}" height="18" rx="3">'
+            f'<title>{_e(lbl)}: {_e(val_txt)}</title></rect>'
+            f'<text class="athletics-label" x="{left + w + 8:.1f}" y="{y + 14:.1f}">{_e(val_txt)}</text>'
+        )
+    return (
+        '<figure class="sports-chart athletics-chart">'
+        f'<figcaption><span class="chart-title">{_e(title)}</span><small>{_e(subtitle)}</small></figcaption>'
+        f'<svg class="sports-chart" viewBox="0 0 900 {height}" role="img" aria-labelledby="{_e(uid)}-svg-title {_e(uid)}-svg-desc">'
+        + "".join(parts)
+        + "</svg></figure>"
+    )
+
+
+def smash_hub_body(
+    mains_data: dict,
+    series_data: dict,
+    lead: str = "",
+    active_tab: str = "new-mains",
+    depth: int = 3,
+    smash_extras: bool = False,
+) -> str:
+    """Render the 3-tab Smash Bros 3rd-layer destination (New Smash Mains, Next Smash Mains, 1v1 History)."""
+    root_up = "../" * depth
+    tab_prefix = "../" if depth == 4 else ""
+    new_m = mains_data["newMains"]
+    next_m = mains_data["nextMains"]
+    s1v1 = series_data["summary"]
+
+    tabs_meta = (
+        ("new-mains", "⚔ Tab 01 · New Smash Mains", f"{tab_prefix}New-Smash-Mains/index.html"),
+        ("next-mains", "🔥 Tab 02 · Next Smash Mains", f"{tab_prefix}Next-Smash-Mains/index.html"),
+        ("1v1-history", "👑 Tab 03 · 1v1 History", f"{tab_prefix}1v1-History/index.html"),
+    )
+    tab_buttons = "".join(
+        f'<a class="button {"primary" if key == active_tab else "ghost"} smash-hub-tab-btn" '
+        f'href="{_e(href)}" data-smash-tab-btn="{_e(key)}" '
+        f'aria-selected="{"true" if key == active_tab else "false"}">{_e(label)}</a>'
+        for key, label, href in tabs_meta
+    )
+    tab_bar = (
+        '<nav class="wb-jump-bar smash-hub-tabs" aria-label="Smash Bros 3rd-Layer Tabs" style="margin: 0 0 22px; display:flex; flex-wrap:wrap; gap:10px;">'
+        + tab_buttons
+        + f'<a class="button ghost" href="{root_up}Smash/index.html">Full Fighter Profiles &amp; Atlases ↗</a>'
+        + "</nav>"
+    )
+
+    # Panel 1: New Smash Mains
+    new_leader = new_m["leader"]
+    new_metrics = _metrics([
+        ("Champion (#1 Main)", new_leader["character"], f"{new_leader['score']:.2f} pts cumulative across {new_m['rounds']} rounds"),
+        ("Roster Evaluated", f"{new_m['count']} fighters", "Complete Super Smash Bros. Ultimate roster"),
+        ("Tournament Span", f"{new_m['rounds']} rounds", "Original New_Smash_Mains_Discovery campaign"),
+        ("Roster Median", f"{new_m['medianScore']:.2f} pts", "50th-percentile cumulative score"),
+    ])
+    new_rows = [[f"#{f['rank']}", _e(f["character"]), f"{f['score']:.2f} pts"] for f in new_m["fighters"]]
+    panel_new = (
+        f'<div class="smash-tab-panel" id="smash-panel-new-mains" data-smash-tab-panel="new-mains"{"" if active_tab == "new-mains" else " hidden"}>'
+        + new_metrics
+        + _section(
+            "01",
+            "New Smash Mains — Top 16 Cumulative Score Ranking (pts)",
+            f"Original {new_m['rounds']}-round roster discovery campaign led by {new_leader['character']} ({new_leader['score']:.2f} pts).",
+            "new-smash-mains-chart-title",
+            _top_fighters_svg(
+                new_m["fighters"],
+                "new-smash-mains",
+                "New Smash Mains · Top 16 Fighters by Cumulative Score (pts)",
+                f"Rounds 1–{new_m['rounds']} cumulative tournament points · explicit pts scale",
+                "#69d4cf",
+            )
+            + _table(
+                f"All {new_m['count']} fighters in New Smash Mains.",
+                ["Rank", "Fighter", "Cumulative Score (pts)"],
+                new_rows,
+                table_id="new-smash-mains-table",
+            )
+            + _downloads(depth, [("smash-new-mains.csv", "New Smash Mains rankings · CSV")]),
+        )
+        + "</div>"
+    )
+
+    # Panel 2: Next Smash Mains
+    next_leader = next_m["leader"]
+    extra_links = (
+        f'<a class="button primary" href="{root_up}Smash/index.html">Interactive Next Smash Mains Explorer ↗</a>'
+        + (
+            f'<a class="button ghost" href="{root_up}Smash/Rank-Atlas/index.html">Rank Atlas ↗</a>'
+            f'<a class="button ghost" href="{root_up}Smash/Score-Atlas/index.html">Score Atlas ↗</a>'
+            f'<a class="button ghost" href="{root_up}Smash/Opponents/index.html">Opponent Profiles ↗</a>'
+            if smash_extras
+            else ""
+        )
+    )
+    next_metrics = _metrics([
+        ("Current #1 Seed", next_leader["character"], f"{next_leader['score']:.2f} pts · survival + matchup-weighted ranking"),
+        ("Roster Tracked", f"{next_m['count']} fighters", "Full character & opponent profile cards"),
+        ("Format", f"{next_m['rounds']} Rds + {next_m['eliminations']} Elims", "Bracket rounds + elimination gauntlets"),
+        ("Roster Median", f"{next_m['medianScore']:.2f} pts", "50th-percentile Next Smash Mains score"),
+    ])
+    next_rows = [[f"#{f['rank']}", _e(f["character"]), f"{f['score']:.2f} pts"] for f in next_m["fighters"]]
+    panel_next = (
+        f'<div class="smash-tab-panel" id="smash-panel-next-mains" data-smash-tab-panel="next-mains"{"" if active_tab == "next-mains" else " hidden"}>'
+        + next_metrics
+        + f'<div class="toolbar" style="margin: 12px 0 18px;">{extra_links}</div>'
+        + _section(
+            "02",
+            "Next Smash Mains — Top 16 Ranked Contenders (pts)",
+            f"{next_m['rounds']} standard rounds and {next_m['eliminations']} elimination gauntlets · #1 {next_leader['character']} ({next_leader['score']:.2f} pts).",
+            "next-smash-mains-chart-title",
+            _top_fighters_svg(
+                next_m["fighters"],
+                "next-smash-mains",
+                "Next Smash Mains Discovery · Top 16 Ranked Contenders (pts)",
+                "Ordered by survival tournament rank (#1 → #16) with total accumulated points (pts)",
+                "#f7ab65",
+            )
+            + _table(
+                f"All {next_m['count']} fighters in Next Smash Mains Discovery.",
+                ["Tournament Rank", "Fighter", "Total Score (pts)"],
+                next_rows,
+                table_id="next-smash-mains-table",
+            )
+            + _downloads(depth, [("smash-next-mains.csv", "Next Smash Mains rankings · CSV")]),
+        )
+        + "</div>"
+    )
+
+    # Panel 3: 1v1 History
+    panel_1v1 = (
+        f'<div class="smash-tab-panel" id="smash-panel-1v1-history" data-smash-tab-panel="1v1-history"{"" if active_tab == "1v1-history" else " hidden"}>'
+        + _smash_1v1_sections(series_data, depth)
+        + "</div>"
+    )
+
+    back_href = "../../index.html" if depth == 4 else "../index.html"
+    deck = (
+        f"Final-layer Smash Bros analytics hub inside Sports & Entertainment → Gaming: switch seamlessly between "
+        f"New Smash Mains ({new_m['rounds']} rounds), Next Smash Mains Discovery ({next_m['count']} fighters), and "
+        f"1v1 Series History ({s1v1['matches']} King-of-the-Hill matches vs. Owen)."
+    )
+    art = (
+        '<div class="athletics-split-card" aria-hidden="true">'
+        f'<span class="split-Chest"><strong>#1 { _e(new_leader["character"]) }</strong>New Smash Mains</span>'
+        f'<span class="split-Back"><strong>#1 { _e(next_leader["character"]) }</strong>Next Smash Mains</span>'
+        f'<span class="split-Shoulders"><strong>{s1v1["wins"]}–{s1v1["losses"]}</strong>1v1 History ({s1v1["winRate"]}%)</span></div>'
+    )
+    return f'''<main id="main-content" class="collection-page sports-page athletics-page" data-smash-hub>{lead}
+      <header class="sports-hero"><div class="sports-hero-copy"><p class="sports-kicker">Sports &amp; Entertainment / Gaming · Destination 1 of 6 <span>3-Tab Final Layer</span></p>
+      <h1>Smash Bros.<br>Mains &amp; <em>1v1 Series.</em></h1><p class="sports-deck">{_e(deck)}</p>
+      <div class="toolbar"><a class="button ghost" href="{back_href}">← Back to Gaming</a></div></div>{art}</header>
+      {tab_bar}
+      {panel_new}
+      {panel_next}
+      {panel_1v1}
     </main>'''
+

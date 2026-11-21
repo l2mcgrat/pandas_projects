@@ -230,10 +230,10 @@ class WorkbenchTests(unittest.TestCase):
         self.assertIsNotNone(page.select_one("#wb-rerun-linkages"))
         self.assertTrue(page.select('[data-rerun-site-dataset]'))
         self.assertTrue(page.select('input[name="rerunChartTypes"]'))
-        self.assertEqual(len(page.select("[data-wb-cascade]")), 7)
-        self.assertEqual(len(page.select("[data-cascade-field]")), 7)
-        self.assertEqual(len(page.select("[data-cascade-topic]")), 7)
-        self.assertEqual(len(page.select("[data-cascade-leaf]")), 7)
+        self.assertEqual(len(page.select("[data-wb-cascade]")), 8)
+        self.assertEqual(len(page.select("[data-cascade-field]")), 8)
+        self.assertEqual(len(page.select("[data-cascade-topic]")), 8)
+        self.assertEqual(len(page.select("[data-cascade-leaf]")), 8)
         # Voice note / Journal transcripts are Admin-protected
         self.assertTrue(page.select("#workbench-voice-table [data-wb-admin-only][hidden]"))
 
@@ -317,6 +317,86 @@ class StudiesTests(unittest.TestCase):
             for key in ("macro-ai-iceberg", "alberta-referendum-2026", "gas-price-collusion", "sodium-battery-technology", "ai-cost-economics", "generational-taxes"):
                 self.assertTrue(copy_verified_pdf(ROOT, key, out / key))
                 self.assertTrue((out / key / "document.pdf").is_file())
+
+
+class OverallPerformanceSmashAndGeminiTests(unittest.TestCase):
+    def test_overall_performance_replaces_hexagon_only_on_first_layer(self):
+        from site_content.athletics import load_athletics
+        from site_content.atlas import NODES
+        from site_content.atlas_views import branch_body
+        from site_content.coin_flip import load_coin_flip
+        from site_content.health import load_health
+        from site_content.performance_views import load_human_performance, overall_performance_body
+
+        athletics = load_athletics(ROOT)
+        health = load_health(ROOT)
+        coin_flip = load_coin_flip(ROOT)
+        workbench = load_workbench(ROOT)
+        perf = load_human_performance(ROOT, athletics, health, coin_flip, workbench)
+        self.assertEqual([p["title"] for p in perf["pillars"]], ["Finances", "Stability", "Time", "Athletics", "Memory", "Health"])
+
+        op_html = overall_performance_body(perf, {})
+        op_soup = BeautifulSoup(op_html, "html.parser")
+        self.assertIsNone(op_soup.select_one(".hex-map"), "Hexagon must be replaced on Overall-Performance/index.html only")
+        self.assertEqual(len(op_soup.select(".op-pillar-card")), 6)
+        self.assertEqual(len(op_soup.select(".op-leaf-chip")), 36)
+        ids = [tag["id"] for tag in op_soup.find_all(id=True)]
+        self.assertEqual(len(ids), len(set(ids)))
+
+        # Verify 2nd-layer pages under Overall Performance and Sports & Entertainment/Gaming still retain their hexagons
+        for branch_key in ("Overall-Performance/Finances", "Overall-Performance/Time", "Sports-and-Entertainment/Gaming"):
+            b_soup = BeautifulSoup(branch_body(NODES[branch_key], {}, lambda _: True), "html.parser")
+            self.assertIsNotNone(b_soup.select_one(".hex-map"))
+
+    def test_gaming_outline_and_three_tab_smash_hub(self):
+        from site_content.atlas import NODES
+        from site_content.smash_series import load_smash_mains_profiles, load_smash_series, smash_hub_body
+
+        gaming = NODES["Sports-and-Entertainment/Gaming"]
+        self.assertEqual(
+            [c.title for c in gaming.children],
+            ["Smash Bros", "Steam", "Nintendo", "History", "Industry", "Ratings & Reviews"],
+        )
+        mains = load_smash_mains_profiles(ROOT)
+        series = load_smash_series(ROOT)
+        hub_html = smash_hub_body(mains, series)
+        hub_soup = BeautifulSoup(hub_html, "html.parser")
+        self.assertEqual(
+            [b["data-smash-tab-btn"] for b in hub_soup.select("[data-smash-tab-btn]")],
+            ["new-mains", "next-mains", "1v1-history"],
+        )
+        self.assertEqual(
+            [p["data-smash-tab-panel"] for p in hub_soup.select("[data-smash-tab-panel]")],
+            ["new-mains", "next-mains", "1v1-history"],
+        )
+        ids = [tag["id"] for tag in hub_soup.find_all(id=True)]
+        self.assertEqual(len(ids), len(set(ids)))
+
+    def test_gemini_log_parser_sqlite_table_and_atlas_cards(self):
+        from site_content.gemini_log import atlas_gemini_cards_html, parse_gemini_log
+
+        sample = (
+            "Gemini Interests & Chat Log\n\n"
+            "2026-11-21 - Quantum Tunneling in Nanotube Contacts\n"
+            "Gemini: Barrier transmission scales exponentially with barrier width and effective mass.\n"
+            "- Compare WKB transmission probability against KUBO sensor contacts.\n"
+        )
+        parsed = parse_gemini_log(sample)
+        self.assertEqual(parsed["summary"]["count"], 1)
+        entry = parsed["entries"][0]
+        self.assertEqual(entry["atlasPath"], "Science-and-Engineering/Physics/Quantum-Mechanics")
+
+        wb = load_workbench(ROOT)
+        self.assertGreaterEqual(len(wb["geminiMappings"]), 3)
+        wb_soup = BeautifulSoup(workbench_body(wb, "../"), "html.parser")
+        self.assertIsNotNone(wb_soup.select_one("#wb-gemini-form"))
+        self.assertIsNotNone(wb_soup.select_one("#workbench-gemini-table"))
+        self.assertLess(wb_soup.encode().find(b'id="wb-gemini-form"'), wb_soup.encode().find(b'id="workbench-gemini-table"'))
+
+        cards_html = atlas_gemini_cards_html("Overall-Performance/Health/Sleep", wb["geminiMappings"], "../../../")
+        cards_soup = BeautifulSoup(cards_html, "html.parser")
+        self.assertFalse(cards_soup.select_one("section").has_attr("hidden"))
+        self.assertTrue(cards_soup.select(".gemini-mapped-card"))
 
 
 if __name__ == "__main__":

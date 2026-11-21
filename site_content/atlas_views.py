@@ -8,6 +8,7 @@ from html import escape
 
 from .atlas import NODES, ROOT, Node, anchor, lineage, parent
 from .coin_flip import mario_coin_floating_badge_html
+from .gemini_log import atlas_gemini_cards_html
 from .icons import icon_svg
 
 TONES = ("science", "business", "career", "sports", "gaming", "language")
@@ -48,13 +49,16 @@ AI_COST_PAPER = "Business-and-Economics/Emerging-Industries/Artificial-Intellige
 GEN_TAX_STUDY = "Business-and-Economics/Macroeconomics/Fiscal-Policy/index.html"
 GEN_TAX_TAB = "Business-and-Economics/Macroeconomics/Fiscal-Policy/Taxes-on-Generations/index.html"
 GEN_TAX_PAPER = "Business-and-Economics/Macroeconomics/Fiscal-Policy/Paper/index.html"
-_ATHLETICS = "Gaming-and-Performance-Log/Athletics"
+_ATHLETICS = "Overall-Performance/Athletics"
 RUNNING = f"{_ATHLETICS}/Running/index.html"
 SWIMMING = f"{_ATHLETICS}/Swimming/index.html"
 WEIGHTLIFTING = f"{_ATHLETICS}/Weightlifting/index.html"
-SMASH_1V1 = "Gaming-and-Performance-Log/Smash-Bros/1v1-History/index.html"
-COIN_FLIP = "Gaming-and-Performance-Log/Coin-Flip/index.html"
-_HEALTH = "Gaming-and-Performance-Log/Health"
+SMASH_HUB = "Sports-and-Entertainment/Gaming/Smash-Bros/index.html"
+SMASH_NEW_MAINS = "Sports-and-Entertainment/Gaming/Smash-Bros/New-Smash-Mains/index.html"
+SMASH_NEXT_MAINS = "Sports-and-Entertainment/Gaming/Smash-Bros/Next-Smash-Mains/index.html"
+SMASH_1V1 = "Sports-and-Entertainment/Gaming/Smash-Bros/1v1-History/index.html"
+COIN_FLIP = "Overall-Performance/Coin-Flip/index.html"
+_HEALTH = "Overall-Performance/Health"
 SLEEP = f"{_HEALTH}/Sleep/index.html"
 DIET = f"{_HEALTH}/Diet/index.html"
 _WEBSITE = "Language-and-Programming/Coding-Projects/Website-Changes"
@@ -75,7 +79,7 @@ DATABASE_LEAVES = (
 # Dynamic Programming renders its selection rule but has no solutions yet, so it is not "Live".
 HOSTED = frozenset(route.removesuffix("/index.html") for route in (
     QUANTUM, ALGORITHMS, REPORT, RULES, DASHBOARD, PITCH, FEELINGS, VOCABULARY, RUNNING, SWIMMING, WEIGHTLIFTING,
-    SMASH_1V1, SLEEP, DIET, MACRO_STUDY, ALBERTA_STUDY, GAS_STUDY, SODIUM_STUDY, AI_COST_STUDY, GEN_TAX_STUDY)) | frozenset(
+    SMASH_HUB, SLEEP, DIET, MACRO_STUDY, ALBERTA_STUDY, GAS_STUDY, SODIUM_STUDY, AI_COST_STUDY, GEN_TAX_STUDY)) | frozenset(
     path for path in LEETCODE_LEAVES + RAP_LEAVES + DATABASE_LEAVES if not path.endswith("Dynamic-Programming"))
 
 
@@ -129,19 +133,22 @@ _FEEL = Feature(FEELINGS, "Text analysis · Cues", "Feelings explorer",
 _LEET = Feature(LEETCODE, "Practice · Source index", "LeetCode source index",
                 "Modules, topics and definition sites; not a count of problems solved.", "Language-and-Programming/LeetCode", date="2026-09-26")
 _SMASH = Feature("Smash/index.html", "Analytics · Smash Bros", "Smash mains discovery",
-                 "Fighter profiles, rankings and round histories.", "Gaming-and-Performance-Log/Smash-Bros", "Smash/index.html", date="2026-09-20")
+                 "Fighter profiles, rankings and round histories.", "Sports-and-Entertainment/Gaming/Smash-Bros", "Smash/index.html", date="2026-09-20")
+_SMASH_HUB_CARD = Feature(SMASH_HUB, "Gaming · 3-Tab Hub", "Smash Bros: New Mains, Next Mains & 1v1 History",
+                          "Three-tab final-layer Smash Bros hub uniting New Smash Mains, Next Smash Mains Discovery, and 1v1 Series vs. Friends.",
+                          "Sports-and-Entertainment/Gaming/Smash-Bros", date="2026-11-21")
 _RANK = Feature("Smash/Rank-Atlas/index.html", "Smash · Rankings", "Rank atlas", "Rank trajectories across rounds.",
-                "Gaming-and-Performance-Log/Smash-Bros/Player-Statistics", "Smash/Rank-Atlas/index.html", date="2026-09-20")
+                "Sports-and-Entertainment/Gaming/Smash-Bros", "Smash/Rank-Atlas/index.html", date="2026-09-20")
 _SCORE = Feature("Smash/Score-Atlas/index.html", "Smash · Scores", "Score atlas", "Score movement across every recorded round.",
-                 "Gaming-and-Performance-Log/Smash-Bros/Player-Statistics", "Smash/Score-Atlas/index.html", date="2026-09-20")
+                 "Sports-and-Entertainment/Gaming/Smash-Bros", "Smash/Score-Atlas/index.html", date="2026-09-20")
 _OPPONENTS = Feature("Smash/Opponents/index.html", "Smash · Opponents", "Opponent profiles", "How characters fared as opponents.",
-                     "Gaming-and-Performance-Log/Smash-Bros/Character-Origins", "Smash/Opponents/index.html", date="2026-09-20")
+                     "Sports-and-Entertainment/Gaming/Smash-Bros", "Smash/Opponents/index.html", date="2026-09-20")
 _SMASH_1V1 = Feature(SMASH_1V1, "Smash · 1v1 Series", "1v1 History (vs. Friends)",
                      "113 recorded King-of-the-Hill 1v1 matches across 11 Series, scored with Next_Smash_Mains_Discovery bracket notation.",
-                     "Gaming-and-Performance-Log/Smash-Bros/1v1-History", date="2026-11-08")
+                     "Sports-and-Entertainment/Gaming/Smash-Bros", date="2026-11-08")
 _COIN_FLIP = Feature(COIN_FLIP, "Mario Coin · Decision Lab", "Coin Flip & Override Tracker",
                      "Interactive 3D Mario coin flipper + Google Doc log tracking every decision and gut-check override.",
-                     "Gaming-and-Performance-Log/Nintendo/Mario-Sports", date="2026-11-08")
+                     "Overall-Performance/Stability/Emotional-Regulation", date="2026-11-08")
 _MAP = Feature(MENTAL_MAP, "The connecting thread", "Mental Map", "The notebook behind every field, now in the site's 6 × 6 × 6 outline.",
                "root", date="2026-10-04")
 _GUIDE = Feature(GUIDE, "Guide · PDF", "Adding notes to the Mental Map", "From a Gemini chat log to the right subsubsection, checked and built.",
@@ -238,7 +245,10 @@ FEATURES: dict[str, tuple[Feature, ...]] = {
     "Career-and-Education/Projects/KUBO-NO2-Sensor": (_PROJECTS,),
     "Career-and-Education/Projects/Pandas-Projects": (_GAS, _ICEBERG, _ALBERTA, _SMASH, _DASH, _VOCAB),
     "Career-and-Education/Projects/Mental-Map": (_MAP, _GUIDE),
-    "Sports-and-Entertainment": (_DASH, _RULES, _PITCH),
+    "Sports-and-Entertainment": (_DASH, _RULES, _PITCH, _SMASH_HUB_CARD, _SMASH),
+    "Sports-and-Entertainment/Gaming": (_SMASH_HUB_CARD, _SMASH_1V1, _SMASH, _RANK, _SCORE, _OPPONENTS),
+    "Sports-and-Entertainment/Gaming/Smash-Bros": (_SMASH_1V1, _SMASH, _RANK, _SCORE, _OPPONENTS),
+    "Sports-and-Entertainment/Gaming/Nintendo": (_COIN_FLIP, _SMASH_HUB_CARD),
     "Sports-and-Entertainment/Series-Hub/History": (Feature(DASHBOARD + "#series-log", "Analytics · Every finish", "The series log",
                                                             "All thirteen series in order, with winner sequences.", "Sports-and-Entertainment/Series-Hub/History",
                                                             date="2026-10-04"),),
@@ -247,11 +257,9 @@ FEATURES: dict[str, tuple[Feature, ...]] = {
                                                             date="2026-10-04"),),
     "Sports-and-Entertainment/Sports-Analytics": (_UFC, _NBA),
     PREDICTIONS: (_UFC, _NBA),
-    "Gaming-and-Performance-Log": (_SMASH_1V1, _SMASH, _RUN, _LIFT, _SLEEP),
-    "Gaming-and-Performance-Log/Smash-Bros": (_SMASH_1V1, _SMASH, _RANK, _SCORE, _OPPONENTS),
-    "Gaming-and-Performance-Log/Smash-Bros/New-Smash-Mains": (_SMASH,),
-    "Gaming-and-Performance-Log/Smash-Bros/Next-Smash-Mains": (_SMASH,),
-    "Gaming-and-Performance-Log/Smash-Bros/Player-Statistics": (_RANK, _SCORE),
+    "Overall-Performance": (_RUN, _SWIM, _LIFT, _SLEEP, _DIET, _COIN_FLIP),
+    "Overall-Performance/Stability": (_COIN_FLIP,),
+    "Overall-Performance/Stability/Emotional-Regulation": (_COIN_FLIP,),
     _ATHLETICS: (_RUN, _SWIM, _LIFT),
     _HEALTH: (_SLEEP, _DIET),
     f"{_HEALTH}/Analytics": (_SLEEP, _DIET),
@@ -387,7 +395,7 @@ def _siblings(node: Node) -> str:
             f'<ol>{"".join(links)}</ol></nav>')
 
 
-def branch_stage(node: Node, mental: dict[str, str], available) -> str:
+def branch_stage(node: Node, mental: dict[str, str], available, gemini_mappings: tuple[dict, ...] | list[dict] = ()) -> str:
     """Breadcrumbs, copy and hexagon for a field (depth 1) or topic (depth 2)."""
     root = prefix(node)
     chain = lineage(node)
@@ -396,20 +404,21 @@ def branch_stage(node: Node, mental: dict[str, str], available) -> str:
     listing = "".join(
         f'<li><a class="atlas-hover" href="{_e(root + child.url)}">{icon_svg(child.key)}<span><strong>{_e(child.title)}</strong>'
         f'<small>{_e(child.tagline or _status(child))}</small></span></a></li>' for child in node.children)
-    coin_badge = mario_coin_floating_badge_html(root) if node.path == "Gaming-and-Performance-Log" else ""
+    coin_badge = mario_coin_floating_badge_html(root) if node.path == "Overall-Performance" else ""
+    gem_html = atlas_gemini_cards_html(node.path, list(gemini_mappings), root) if node.depth >= 2 else ""
     return f'''{crumbs(node)}<section class="atlas-stage tone-{tone(node)}"><div class="atlas-copy"><p class="eyebrow"><span class="status-dot"></span> {_e(eyebrow)}</p>
       <h1>{_e(node.title)}</h1><p class="lede">{_e(node.tagline)}</p>
       <div class="home-actions"><a class="button primary" href="{_e(mental_href(node, root))}">Open in the Mental Map <span aria-hidden="true">↗</span></a>
       <a class="text-link" href="{_e(root + ATLAS)}">See the full site atlas →</a>{coin_badge}</div>
       <ol class="atlas-children" aria-label="{_e("Inside " + node.title)}">{listing}</ol></div>
-      <div class="map-column">{hex_map(node, mental, node.title + " · six paths")}</div></section>{features(node, available)}'''
+      <div class="map-column">{hex_map(node, mental, node.title + " · six paths")}</div></section>{gem_html}{features(node, available)}'''
 
 
-def branch_body(node: Node, mental: dict[str, str], available) -> str:
-    return f'<main id="main-content" class="atlas-page tone-{tone(node)}">{branch_stage(node, mental, available)}{_siblings(node)}</main>'
+def branch_body(node: Node, mental: dict[str, str], available, gemini_mappings: tuple[dict, ...] | list[dict] = ()) -> str:
+    return f'<main id="main-content" class="atlas-page tone-{tone(node)}">{branch_stage(node, mental, available, gemini_mappings)}{_siblings(node)}</main>'
 
 
-def leaf_body(node: Node, available, content: str = "", lede: str = "") -> str:
+def leaf_body(node: Node, available, content: str = "", lede: str = "", gemini_mappings: tuple[dict, ...] | list[dict] = ()) -> str:
     """An outlined destination: ready for its first study, linked to related work.
 
     content (trusted markup) fills a destination that already has entries; lede replaces
@@ -418,6 +427,7 @@ def leaf_body(node: Node, available, content: str = "", lede: str = "") -> str:
     root = prefix(node)
     chain = lineage(node)
     lede = lede or f"An outlined destination in {chain[2].title}. Its first study is being prepared; the related notes below are already open."
+    gem_html = atlas_gemini_cards_html(node.path, list(gemini_mappings), root)
     return f'''<main id="main-content" class="atlas-page atlas-leaf tone-{tone(node)}">{crumbs(node)}
     <header class="leaf-hero"><div class="leaf-icon is-playing">{icon_svg(node.key)}</div><div>
       <p class="eyebrow">{_e(chain[1].title)} / {_e(chain[2].title)} · Destination {node.index + 1} of 6</p>
@@ -426,7 +436,7 @@ def leaf_body(node: Node, available, content: str = "", lede: str = "") -> str:
       <div class="home-actions"><a class="button primary" href="{_e(root + chain[2].url)}">Back to {_e(chain[2].title)}</a>
       <a class="button ghost" href="{_e(mental_href(node, root))}">Related Mental Map notes <span aria-hidden="true">↗</span></a>
       <a class="text-link" href="{_e(root + ATLAS)}">Site atlas →</a></div></div></header>
-    {content}{features(node, available)}{_siblings(node)}</main>'''
+    {content}{gem_html}{features(node, available)}{_siblings(node)}</main>'''
 
 
 def premade_body(node: Node, name: str, eyebrow: str, text: str, plan: tuple[str, ...], lead: str) -> str:

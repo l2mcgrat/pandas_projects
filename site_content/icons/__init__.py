@@ -20,10 +20,10 @@ from ..atlas import NODES
 GROUPS = {
     "base": "", "science": "Science-and-Engineering", "business": "Business-and-Economics",
     "career": "Career-and-Education", "sports": "Sports-and-Entertainment",
-    "gaming": "Gaming-and-Performance-Log", "language": "Language-and-Programming",
+    "gaming": "Overall-Performance", "language": "Language-and-Programming",
 }
 BASE_KEYS = frozenset({
-    "root", "Gaming-and-Performance-Log", "Business-and-Economics", "Business-and-Economics/Macroeconomics",
+    "root", "Overall-Performance", "Business-and-Economics", "Business-and-Economics/Macroeconomics",
     "Science-and-Engineering/Physics", "Language-and-Programming", "Sports-and-Entertainment",
     "Language-and-Programming/Coding-Projects/Miscellaneous",
 })

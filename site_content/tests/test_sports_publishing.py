@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parents[2]
 FIELDS = {
     "Science-and-Engineering": "top", "Business-and-Economics": "upper-left",
     "Career-and-Education": "upper-right", "Sports-and-Entertainment": "lower-left",
-    "Gaming-and-Performance-Log": "bottom", "Language-and-Programming": "lower-right",
+    "Overall-Performance": "bottom", "Language-and-Programming": "lower-right",
 }
 HUB = "Sports-and-Entertainment/Series-Hub/"
 SPORTS_ROUTES = {

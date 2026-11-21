@@ -31,11 +31,13 @@ not a prediction or announced creator partnership. See the
 [data contract](records/basketball/README.md) and
 [PDF build evidence](reports/site_content/pdfs/README.md).
 
-## Athletics
+## Overall Performance & Athletics
 
-[Running](LiamMs_PandasProjects/Gaming-and-Performance-Log/Athletics/Running/index.html) ·
-[Swimming](LiamMs_PandasProjects/Gaming-and-Performance-Log/Athletics/Swimming/index.html) ·
-[Weightlifting](LiamMs_PandasProjects/Gaming-and-Performance-Log/Athletics/Weightlifting/index.html)
+[Overall Performance](LiamMs_PandasProjects/Overall-Performance/index.html) ·
+[Running](LiamMs_PandasProjects/Overall-Performance/Athletics/Running/index.html) ·
+[Swimming](LiamMs_PandasProjects/Overall-Performance/Athletics/Swimming/index.html) ·
+[Weightlifting](LiamMs_PandasProjects/Overall-Performance/Athletics/Weightlifting/index.html) ·
+[Smash Bros Hub](LiamMs_PandasProjects/Sports-and-Entertainment/Gaming/Smash-Bros/index.html)
 
 Interval, distance and lifting logs from [records/athletics](records/athletics/), charted
 with overview readers. Add new entries to those files and rebuild.

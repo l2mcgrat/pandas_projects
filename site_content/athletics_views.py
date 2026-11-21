@@ -642,14 +642,14 @@ def _update_notes(key: str, data: dict, steps: str, depth: int = 3) -> str:
             f'</div></div>'
             f'<ol><li><strong>Do it 100% from the site (Phone or Desktop):</strong> Either paste your Google Doc share link in <strong>Option A</strong> above and click <strong>↻ Check &amp; Refresh Log Now (0 Tokens)</strong>, OR open <strong>➕ Option B</strong> above, paste your new entry, and click <strong>⚡ Append Entry, Update Charts &amp; Publish from Site</strong>. Both immediately apply the <strong>0-token regex formatter</strong>, redraw the interactive PowerBI charts, KPI cards, and tables on this page, relay across your devices, and commit to GitHub (when your GitHub PAT is saved in <strong>🔐 Unlock Admin</strong>).</li>'
             f'{steps}'
-            f'<li>Canonical repo file: <code>{_e(source["path"])}</code> in plain text (.txt) (also mirrored under <code>LiamMs_PandasProjects/Gaming-and-Performance-Log/</code>; both copies are updated together when you click <strong>☁️ Commit &amp; Publish Log to GitHub</strong>).</li>'
+            f'<li>Canonical repo file: <code>{_e(source["path"])}</code> in plain text (.txt) (also mirrored under <code>LiamMs_PandasProjects/Overall-Performance/</code>; both copies are updated together when you click <strong>☁️ Commit &amp; Publish Log to GitHub</strong>).</li>'
             '<li>Optional local CLI sync: If you are in VS Code, you can also run <code>python -B -m site_content.log_sync ; python -B -m site_content.build --also-local</code> and push <code>liammspandasprojects</code>.</li></ol>'
             f'<p>The latest entry, as written:</p>'
             + (f'<p class="sports-note" data-wb-admin-locked-msg>🔒 Latest written dream/journal entry is Admin-protected — Unlock Admin to view.</p>'
                f'<pre class="athletics-entry" id="gdoc-preview-{_e(key)}" data-wb-admin-only hidden>{_e(chr(10).join(source["latestEntry"]))}</pre>'
                if key == "sleep"
                else f'<pre class="athletics-entry" id="gdoc-preview-{_e(key)}">{_e(chr(10).join(source["latestEntry"]))}</pre>')
-            + '<p class="sports-note">An older copy under LiamMs_PandasProjects/Gaming-and-Performance-Log/ is checked too: '
+            + '<p class="sports-note">An older copy under LiamMs_PandasProjects/Overall-Performance/ is checked too: '
             'if it differs from the file above, the build stops instead of skipping the edit.</p></section>')
 
 

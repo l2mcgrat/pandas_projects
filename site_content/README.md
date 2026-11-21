@@ -200,7 +200,7 @@ JSON and CSV downloads, and each has an overview reader from
 [notebook_sources/athletics](../notebook_sources/athletics/). The I1 route map in
 [tex_images/athletics](../tex_images/athletics/) has its start pin and coordinates removed.
 Each dashboard's **Add a session** section shows the file, line format and rebuild
-command. If an older copy under LiamMs_PandasProjects/Gaming-and-Performance-Log/Athletics
+command. If an older copy under LiamMs_PandasProjects/Overall-Performance/Athletics
 differs from the records copy, the build stops rather than ignore the edit. Weightlifting
 charts plot the heaviest set and the heaviest weight for 10+ and 12+ reps
 (`REP_TARGETS`), with reps at the heaviest set on a second axis. Tempo runs come from
