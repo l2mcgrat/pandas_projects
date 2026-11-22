@@ -74,6 +74,7 @@ _MEAL = re.compile(r"(Breakfast|Lunch|Dinner|Snacks) ?- ?(.+)")
 _EXPENDITURE = re.compile(r"Total Expenditure - (\d+) ?cals?(?: \((.+)\))?")
 _CONSUMPTION = re.compile(r"Total Consumption - (.+)")
 _NET = re.compile(r"Net Expenditure - (\d+) ?cals? (loss|gain)")
+_NET_TBD = re.compile(r"Net Expenditure - (?:TBD|Pending)", re.IGNORECASE)
 _RULE = re.compile(r"-{5,}")
 _WEEK = re.compile(r"Week of (\d{1,2})/(\d{1,2})/(\d{4}) --> (\d+) ?cals? loss or ~(\d+(?:\.\d+)?) ?lbs")
 _CALS = re.compile(r"(\d+) ?cals?\b")
@@ -209,6 +210,9 @@ def parse_diet(text: str) -> dict:
                                   if macros else None)
         elif match := _NET.fullmatch(line):
             days[-1]["writtenNet"] = int(match[1]) * (1 if match[2] == "loss" else -1)
+        elif _NET_TBD.fullmatch(line):
+            days[-1]["writtenNet"] = None
+            days[-1]["inProgress"] = True
         else:
             raise ValueError(f"Line {number}: unreadable diet entry {line!r}.")
     if not days:
@@ -231,7 +235,7 @@ def parse_diet(text: str) -> dict:
     total = sum(day_["deficit"] for day_ in days)
     for week in weeks:
         start = date.fromisoformat(week["weekOf"])
-        inside = [day_ for day_ in days if 0 <= (date.fromisoformat(day_["date"]) - start).days < 7]
+        inside = [day_ for day_ in days if 0 <= (date.fromisoformat(day_["date"]) - start).days < 7 and not day_.get("inProgress")]
         week["computedLoss"] = sum(day_["deficit"] for day_ in inside)
         week["days"] = len(inside)
     return {

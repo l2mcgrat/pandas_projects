@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 from typing import Any
 
-from .athletics_views import _chart, _downloads, _hero, _metrics, _num, _section, _table
+from .athletics_views import _chart, _day, _downloads, _hero, _metrics, _num, _section, _table
 from .atlas import NODES, ROOT as ATLAS_ROOT
 from .atlas_views import FEATURES, HOSTED
 from .gemini_log import INTENT_LABELS, VALID_INTENTS
@@ -1544,10 +1544,18 @@ def updates_dashboard_body(root: Path, athletics: dict[str, Any], health: dict[s
         '<button class="button ghost" type="button" id="gdoc-commit-all-btn">☁ Commit Synced Logs to GitHub Repo</button>'
         f'<a class="button ghost" href="{_e(prefix)}Workbench/index.html">Open Workbench ↗</a>'
     )
+    latest_sync_iso = max(
+        athletics["weightlifting"]["summary"]["lastDate"],
+        athletics["running"]["summary"]["lastDate"],
+        athletics["tempo"]["summary"]["lastDate"],
+        athletics["swimming"]["summary"]["lastDate"],
+        health["sleep"]["summary"]["lastDate"],
+        health["diet"]["summary"]["lastDate"],
+    )
     art = (
         '<div class="athletics-split-card" aria-hidden="true">'
-        '<span class="split-Back"><strong>7 Docs</strong>all linked</span>'
-        '<span class="split-Chest"><strong>Oct 28</strong>logs synced</span>'
+        '<span class="split-Back"><strong>8 Docs</strong>all linked</span>'
+        f'<span class="split-Chest"><strong>{_e(_day(latest_sync_iso))}</strong>logs synced</span>'
         '<span class="split-Shoulders"><strong>0 tok</strong>deterministic</span></div>'
     )
     return f'''<main id="main-content" class="collection-page sports-page athletics-page workbench-page">

@@ -1,10 +1,11 @@
-"""Hybrid Gaming & Performance log sync: strict parse first, deterministic repair second, single-line LLM fallback third.
+"""Hybrid Overall Performance & Gaming log sync: strict parse first, deterministic repair second, single-line LLM fallback third.
 
-Run ``python -B -m site_content.log_sync`` to pull updated logs from a Google Drive
-folder (``--drive-dir`` or ``LIAM_LOGS_DIR`` or a mounted ``G:\\My Drive\\Logs``) or from
-``LiamMs_PandasProjects/Gaming-and-Performance-Log``, repair common paste slips without
-spending tokens, optionally repair a stubborn line via Gemini API (``--llm-repair``),
-and write identical validated copies to both ``records/`` and ``LiamMs_PandasProjects/``.
+Run ``python -B -m site_content.log_sync`` to pull updated logs from Google Docs
+(``records/workbench/gdoc_sources.json``), a Google Drive folder (``--drive-dir`` or
+``LIAM_LOGS_DIR`` or a mounted ``G:\\My Drive\\Logs``), or ``LiamMs_PandasProjects/``,
+repair common paste slips without spending tokens, optionally repair a stubborn line
+via Gemini API (``--llm-repair``), and write identical validated copies to both
+``records/`` and ``LiamMs_PandasProjects/``.
 """
 
 from __future__ import annotations
@@ -357,7 +358,7 @@ def _repair_line(key: str, line: str, prev_nonempty: str) -> str:
         if m_day := re.match(r"^(\d{1,2}/\d{1,2}/20\d{2})\s*(?:[-:]\s*)?([A-Za-z].*)$", fixed):
             split_txt = re.sub(r"\bTries\b", "Tris", m_day[2].strip())
             return f"{m_day[1]} - {split_txt}"
-        m_ex = re.match(r"^([A-Za-z][A-Za-z0-9\s'()/&]*?)\s*(?:([;:])\s*|[-,]\s*|\s+)(?=\d+\s*[xX*]|\s*$)(.*)$", fixed)
+        m_ex = re.match(r"^([A-Za-z][A-Za-z0-9\s'()/&\-]*?)\s*(?:([;:])\s*|[-,]\s*|\s+)(?=\d+\s*[xX*]|\s*$)(.*)$", fixed)
         if m_ex:
             head = m_ex[1].strip()
             sep = m_ex[2] or ";"
@@ -373,7 +374,7 @@ def _repair_line(key: str, line: str, prev_nonempty: str) -> str:
                     parts.append(f"{m[1]}xBodyweight")
                 else:
                     parts.append(tok)
-            return f"{head}{sep} {', '.join(parts)}" if parts else f"{head}{sep}"
+            return f"{head}{sep} {', '.join(parts)}" if parts else f"{head}{sep}" if parts else f"{head}{sep}"
     elif key == "sleep":
         if re.fullmatch(r"\d{1,2}/\d{1,2}/\d{4}", prev_nonempty):
             if m := re.fullmatch(r"(\d+(?:\.\d+)?)\s*(?:hrs?|hours?|h)?", fixed, re.I):
@@ -387,11 +388,13 @@ def _repair_line(key: str, line: str, prev_nonempty: str) -> str:
             body = re.sub(r"(\d+)\s*k?cals?\b", r"\1cals", m[1].strip(), flags=re.I)
             body = re.sub(r"\s*\(So Far\)\s*$", "", body, flags=re.I)
             return f"Total Consumption - {body}"
+        if re.fullmatch(r"Net Expenditure(?:\s*\(So Far\))?\s*[:\-]\s*(?:TBD|Pending|So Far)", fixed, re.I):
+            return "Net Expenditure - TBD"
         if m := re.fullmatch(r"Net Expenditure(?:\s*\(So Far\))?\s*[:\-]\s*([+-]?\d+)\s*(?:k?cals?)?\s*(loss|gain)?(?:\s*\(So Far\))?", fixed, re.I):
             raw_val = int(m[1])
             direction = (m[2] or ("gain" if raw_val < 0 else "loss")).lower()
             return f"Net Expenditure - {abs(raw_val)}cal {direction}"
-        if m := re.fullmatch(r"(Week of \d{1,2}/\d{1,2}/20\d{2}\s*-->\s*\d+\s*cal\s*(?:loss|gain)\s*or\s*~?\d+(?:\.\d+)?\s*lbs?)\s*\(So Far\)", fixed, re.I):
+        if m := re.fullmatch(r"(Week of \d{1,2}/\d{1,2}/20\d{2}\s*-->\s*\d+\s*cals?\s*(?:loss|gain)\s*or\s*~?\d+(?:\.\d+)?\s*lbs?)\s*\((?:So Far|Running|In Progress)\)", fixed, re.I):
             return m[1].strip()
     elif key == "smash_series":
         if m := re.fullmatch(r"(\d{1,2}/\d{1,2}/20\d{2})", fixed):

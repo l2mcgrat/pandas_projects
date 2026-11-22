@@ -50,7 +50,7 @@ LIFT_PEAKS = (
     {"peak": "Another peak", "lift": "Shoulder press", "weightLbs": 65, "reps": 6},
 )
 # Display-only spelling fixes; the raw names stay in every export.
-SPELLING = (("Assited", "Assisted"), ("Dumbell", "Dumbbell"), ("Bend Over", "Bent Over"), ("Lazanga", "Lasagna"))
+SPELLING = (("Assited", "Assisted"), ("Dumbell", "Dumbbell"), ("Bend Over", "Bent Over"), ("Real Delt", "Rear Delt"), ("Lazanga", "Lasagna"))
 SPLITS = {"chest": "Chest", "back": "Back", "delts": "Shoulders", "shoulders": "Shoulders"}
 YARD = 0.9144  # exact metres per yard
 

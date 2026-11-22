@@ -38,11 +38,12 @@ class LogSyncTests(unittest.TestCase):
         self.assertEqual(parsed["nights"][0]["hours"], 7.5)
         self.assertTrue(repaired.startswith("Sleep_and_Dream_Log\n"))
 
-        messy_lift = "10/18.2026 - Chest & Abs\nBarbell Press; 12x95, 10x115lbs, 12xbw\n"
+        messy_lift = "10/18.2026 - Chest & Abs\nBarbell Press; 12x95, 10x115lbs, 12xbw\nAssisted Pull-ups - 20x85lbs, 5x0lbs\n"
         _, lift_parsed, lift_changes = validate_or_repair("weightlifting", messy_lift)
         self.assertTrue(lift_changes)
         sets = lift_parsed["sessions"][0]["exercises"][0]["sets"]
         self.assertEqual([(s["reps"], s["weight"]) for s in sets], [(12, 95.0), (10, 115.0), (12, 0.0)])
+        self.assertEqual(lift_parsed["sessions"][0]["exercises"][1]["name"], "Assisted Pull-ups")
 
         messy_swim = "(10-18-2026) - 2000 yards - 5x400 of Fly-Back_Breast-Free\n"
         _, swim_parsed, _ = validate_or_repair("swimming", messy_swim)
@@ -55,9 +56,18 @@ class LogSyncTests(unittest.TestCase):
             "Total Expenditure: 3400 kcal (walk)\n"
             "Total Consumption: 2800 kcal - 250/90/160g\n"
             "Net Expenditure: 600 kcal loss\n"
+            "Week of 10/19/2026 --> 600cal loss or ~0.17lbs (Running)\n"
+            "10/20/2026\n"
+            "Breakfast - 3/1/28g Protein Powder\n"
+            "Lunch - TBD\n"
+            "Total Expenditure - 3310cals\n"
+            "Total Consumption - 133cals - 3/1/28g (So Far)\n"
+            "Net Expenditure - TBD\n"
         )
         _, diet_parsed, _ = validate_or_repair("diet", messy_diet)
         self.assertEqual(diet_parsed["days"][0]["deficit"], 600)
+        self.assertIsNone(diet_parsed["days"][1]["writtenNet"])
+        self.assertEqual(diet_parsed["weeks"][0]["computedLoss"], 600)
 
     def test_single_line_llm_fallback_invoked_only_for_unrecognized_line(self):
         broken_run = "Interval Training Data\nI1 - (10/18/2026) - 2 Intervals\n3:40.0\nthree minutes thirty five\nAvg: 3:37.5\n"

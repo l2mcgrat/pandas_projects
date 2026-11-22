@@ -53,12 +53,12 @@ class ParserTests(unittest.TestCase):
 
     def test_swimming_totals_and_weeks(self):
         swim = self.data["swimming"]
-        self.assertEqual(swim["summary"]["sessions"], 28)
-        self.assertEqual(swim["summary"]["yardSessions"], 21)
+        self.assertEqual(swim["summary"]["sessions"], 38)
+        self.assertEqual(swim["summary"]["yardSessions"], 22)
         first = swim["sessions"][0]  # 1600 yd → 1463 m
         self.assertEqual((first["distance"], first["unit"], first["meters"]), (1600, "y", 1463))
         self.assertEqual(next(s for s in swim["sessions"] if s["date"] == "2026-10-14")["meters"], 2000)  # Oct 14 logged in metres
-        self.assertEqual(swim["sessions"][-1]["meters"], 1097)  # Nov 8 logged as 1200 yd
+        self.assertEqual(swim["sessions"][-1]["meters"], 1280)  # Nov 22 logged as 1400 yd
         self.assertEqual(sum(week["meters"] for week in swim["weeks"]), swim["summary"]["meters"])
         # Oct 10 freeform: 650 + 3×450 = 2000, four sets, strokes from the words.
         mixed = next(s for s in swim["sessions"] if s["date"] == "2026-10-10")
@@ -79,8 +79,8 @@ class ParserTests(unittest.TestCase):
         assisted = next(e for e in lift["exercises"] if e["name"] == "Assisted Pullups")
         self.assertEqual(assisted["kind"], "assisted")
         self.assertNotIn("change", assisted)
-        self.assertEqual(lift["summary"]["sessions"], 28)
-        self.assertEqual(lift["summary"]["splits"], {"Chest": 8, "Back": 12, "Shoulders": 8})
+        self.assertEqual(lift["summary"]["sessions"], 32)
+        self.assertEqual(lift["summary"]["splits"], {"Chest": 9, "Back": 14, "Shoulders": 9})
 
     def test_new_set_formats_are_kept_or_excluded_with_reasons(self):
         lift = self.data["weightlifting"]
@@ -94,9 +94,9 @@ class ParserTests(unittest.TestCase):
         # "12xBodyweight" counts as a zero-weight set; "Back Extensions;" has nothing recorded.
         self.assertEqual(exercises[("2026-10-13", "Pushups")]["kind"], "bodyweight")
         self.assertEqual(exercises[("2026-10-14", "Back Extensions")]["kind"], "unrecorded")
-        # The Oct 4 & Oct 25 Back Extensions had sets; the empty Oct 14 line adds no progress point.
+        # The Oct 4, Oct 25 & Nov 8 Back Extensions had sets; the empty Oct 14 line adds no progress point.
         tracked = next(e for e in lift["exercises"] if e["name"] == "Back Extensions")
-        self.assertEqual([p["date"] for p in tracked["points"]], ["2026-10-04", "2026-10-25"])
+        self.assertEqual([p["date"] for p in tracked["points"]], ["2026-10-04", "2026-10-25", "2026-11-08"])
         # "10x 130lbs", a trailing period and a header without a dash all parse.
         self.assertEqual(max(s["weight"] for s in exercises[("2026-10-10", "Diverging Seated Rows")]["sets"]), 130)
         self.assertEqual(next(s for s in lift["sessions"] if s["date"] == "2026-10-13")["split"], "Chest")
@@ -168,7 +168,7 @@ class ParserTests(unittest.TestCase):
             for path in SOURCES.values():
                 (root / path).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(ROOT / path, root / path)
-            self.assertEqual(load_athletics(root)["swimming"]["summary"]["sessions"], 28)
+            self.assertEqual(load_athletics(root)["swimming"]["summary"]["sessions"], 38)
             copy = root / EARLIER_COPIES["swimming"]
             copy.parent.mkdir(parents=True)
             copy.write_text((ROOT / SOURCES["swimming"]).read_text(encoding="utf-8") + "\n(10/16/2026) - 400m - 1x400 of Free\n", encoding="utf-8")
