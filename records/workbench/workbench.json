@@ -219,10 +219,38 @@
       "category": "Mathematical & Physical Framework",
       "title": "Clausius-Clapeyron Vapor Pressure, Brunt Infrared Continuum Emissivity & Bowen-Ratio Boundary-Layer Energy Partitioning",
       "atlasPath": "Science-and-Engineering/Chemistry/Physical-Chemistry",
+      "secondaryPaths": "Science-and-Engineering/Physics/Thermodynamics",
+      "governingEquation": "\\frac{de_s}{dT} = \\frac{L_v e_s}{R_v T^2}, \\qquad \\beta = \\frac{H}{LE}",
       "scopePrompt": "Derive why specific humidity q (g/kg) and Bowen ratio β = H/LE—rather than relative humidity RH—govern diurnal temperature range (DTR) and multi-day baroclinic Rossby-wave temperature swings via Clausius-Clapeyron latent enthalpy and 8–12 μm H2O continuum back-radiation.",
       "status": "published",
       "linkages": "ST-11-00,AP-04,Science-and-Engineering/Physics/Thermodynamics",
       "notes": "Extrapolated from ST-11-00 (Temperature Patterns) into Physical Chemistry & Mental Map § 1.3.1."
+    },
+    {
+      "id": "TH-05",
+      "createdOn": "2026-11-22",
+      "category": "Conservation Law & Continuity Principle",
+      "title": "Boundaries, Surfaces & the Continuity Equation (Spatial and Temporal Conservation)",
+      "atlasPath": "Science-and-Engineering/Mathematics/Calculus-and-Vectors",
+      "secondaryPaths": "Career-and-Education/Educational-Favourites/Continuum-Mechanics,Science-and-Engineering/Physics/Electromagnetism,Science-and-Engineering/Physics/Quantum-Mechanics,Science-and-Engineering/Physics/Thermodynamics",
+      "governingEquation": "\\frac{d}{dt} \\iiint_{V} \\rho \\, dV = -\\oiint_{S} \\vec{J} \\cdot d\\vec{S} \\iff \\frac{\\partial \\rho}{\\partial t} + \\nabla \\cdot \\vec{J} = 0",
+      "scopePrompt": "Unify spatial boundaries (closed control surfaces S bounding volume V) and temporal boundaries (initial-to-final state horizons) through the integral and differential Continuity Equation: mass & momentum flux in Continuum Mechanics, charge conservation in Electromagnetism, probability current in Quantum Mechanics, and heat/species transport in Thermodynamics.",
+      "status": "in-progress",
+      "linkages": "WB-01",
+      "notes": "November 2026 Whiteboard Theme (S&E · Week of Nov 23, 2026) — cross-links 5 3rd-layer subsections."
+    },
+    {
+      "id": "TH-06",
+      "createdOn": "2026-11-22",
+      "category": "Economic & Strategic Equilibrium",
+      "title": "AI Capability Frontiers, Task Substitution & Macroeconomic Stability",
+      "atlasPath": "Business-and-Economics/Emerging-Industries/Artificial-Intelligence",
+      "secondaryPaths": "Business-and-Economics/Macroeconomics/Business-Cycles,Business-and-Economics/Macroeconomics/Economic-Growth,Business-and-Economics/Macroeconomics/Monetary-Policy,Business-and-Economics/Macroeconomics/Fiscal-Policy",
+      "governingEquation": "\\Delta Y_t = A_t F(K_t, L_{\\text{comp},t} + \\sigma_{\\text{AI}} C_{\\text{AI},t}), \\qquad \\text{Stability} \\propto \\frac{\\text{Wage Reallocation Rate}}{\\text{Task Displacement Velocity}}",
+      "scopePrompt": "Separate empirical labor datasets from core macroeconomic theory: model when rapid AI capability scaling acts as a stabilizing productivity dividend vs. a destabilizing aggregate-demand and occupational-transition shock across Business Cycles, Economic Growth, Monetary Policy, and Fiscal Policy.",
+      "status": "in-progress",
+      "linkages": "WB-02,ST-01-00,ST-08-00,ST-09-00",
+      "notes": "November 2026 Whiteboard Theme (B&E · Week of Nov 23, 2026) — cross-links 5 3rd-layer subsections."
     }
   ],
   "applicationsQueue": [
@@ -454,7 +482,7 @@
       "id": "RB-01",
       "createdOn": "2026-10-29",
       "title": "Contact Manulife Financial Regarding TFSA Setup",
-      "urgency": "Medium",
+      "urgency": "High",
       "scheduleText": "2pm Mon, Wed, Thurs",
       "daysOfWeek": "Mon,Wed,Thu",
       "timeOfDay": "14:00",
@@ -467,7 +495,8 @@
       "remindersEnabled": 1,
       "status": "active",
       "completedOn": null,
-      "hoursSpent": 0.0
+      "hoursSpent": 0.0,
+      "updatedAt": "2026-11-28T15:25:00Z"
     },
     {
       "id": "RB-02",
@@ -506,6 +535,75 @@
       "status": "active",
       "completedOn": null,
       "hoursSpent": 0.0
+    },
+    {
+      "id": "RB-04",
+      "createdOn": "2026-11-28",
+      "title": "Pharmasave: Pick Up Prescription",
+      "urgency": "High",
+      "scheduleText": "10am Daily",
+      "daysOfWeek": "Mon,Tue,Wed,Thu,Fri,Sat,Sun",
+      "timeOfDay": "10:00",
+      "phoneNumber": "N/A",
+      "phoneSource": "na",
+      "reasoning": "Go get the prescription that is waiting at Pharmasave.",
+      "defaultEmail": "l2mcgrat@uwaterloo.ca",
+      "extraEmails": "",
+      "smsEnabled": 1,
+      "remindersEnabled": 0,
+      "status": "completed",
+      "completedOn": "2026-11-28",
+      "hoursSpent": 0.5,
+      "updatedAt": "2026-11-28T20:51:51Z"
+    },
+    {
+      "id": "RB-05",
+      "createdOn": "2026-11-28",
+      "title": "Review New Equifax Credit Report",
+      "urgency": "Medium",
+      "scheduleText": "6pm Daily from Dec 2",
+      "daysOfWeek": "Mon,Tue,Wed,Thu,Fri,Sat,Sun",
+      "timeOfDay": "18:00",
+      "phoneNumber": "N/A",
+      "phoneSource": "na",
+      "reasoning": "The Nov 7 report still lists the Civic, has no CR-V and does not show the debt paid off in November. Check the new report for all three, then update Savings & Net Worth.",
+      "defaultEmail": "l2mcgrat@uwaterloo.ca",
+      "extraEmails": "",
+      "smsEnabled": 1,
+      "remindersEnabled": 1,
+      "status": "active",
+      "completedOn": null,
+      "hoursSpent": 0.0,
+      "startOn": "2026-12-02",
+      "updatedAt": "2026-11-28T15:25:00Z"
+    }
+  ],
+  "whiteboardThemes": [
+    {
+      "id": "WB-01",
+      "monthLabel": "November 2026",
+      "weekOf": "2026-11-23",
+      "track": "S&E",
+      "title": "Boundaries, Surfaces & the Continuity Equation",
+      "subtitle": "Spatial AND Temporal",
+      "equationLatex": "\\frac{d}{dt} \\iiint_{V} \\rho \\, dV = -\\oiint_{S} \\vec{J} \\cdot d\\vec{S}",
+      "atlasPaths": "Science-and-Engineering/Mathematics/Calculus-and-Vectors,Career-and-Education/Educational-Favourites/Continuum-Mechanics,Science-and-Engineering/Physics/Electromagnetism,Science-and-Engineering/Physics/Quantum-Mechanics,Science-and-Engineering/Physics/Thermodynamics",
+      "linkedIds": "TH-05",
+      "ideaNotes": "Explore how spatial boundaries (closed surfaces S enclosing control volume V) and temporal boundaries (rate of accumulation vs. initial/final horizons) turn a single integral balance into the backbone of Vector Calculus, Continuum Mechanics, Electromagnetism, Quantum probability current, and Thermodynamic flux.",
+      "status": "active"
+    },
+    {
+      "id": "WB-02",
+      "monthLabel": "November 2026",
+      "weekOf": "2026-11-23",
+      "track": "B&E",
+      "title": "AI Capabilities & Economic Stability",
+      "subtitle": "Capability Scaling vs. Macro Equilibrium",
+      "equationLatex": "",
+      "atlasPaths": "Business-and-Economics/Emerging-Industries/Artificial-Intelligence,Business-and-Economics/Macroeconomics/Business-Cycles,Business-and-Economics/Macroeconomics/Economic-Growth,Business-and-Economics/Macroeconomics/Monetary-Policy,Business-and-Economics/Macroeconomics/Fiscal-Policy",
+      "linkedIds": "TH-06,ST-01-00,ST-08-00",
+      "ideaNotes": "Connect Gemini chats and theoretical mechanisms on frontier AI capability curves to macroeconomic stability: when task substitution outpaces labor reabsorption, how wage share, deflationary compute shocks, fiscal stabilizers, and monetary policy respond.",
+      "status": "active"
     }
   ]
 }

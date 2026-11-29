@@ -1,0 +1,29 @@
+{
+  "about": "Play sessions as reported by Liam. Hours are his own figures; nothing here comes from the Steam API yet.",
+  "sessions": [
+    {
+      "date": "2026-11-14",
+      "game": "RV There Yet",
+      "hours": 5.0,
+      "with": "friends"
+    },
+    {
+      "date": "2026-11-21",
+      "game": "N++",
+      "hours": 3.0,
+      "with": "solo"
+    },
+    {
+      "date": "2026-11-22",
+      "game": "RV There Yet",
+      "hours": 3.0,
+      "with": "friends"
+    },
+    {
+      "date": "2026-11-22",
+      "game": "N++",
+      "hours": 2.0,
+      "with": "solo"
+    }
+  ]
+}

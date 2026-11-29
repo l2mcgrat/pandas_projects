@@ -9,9 +9,10 @@ import re
 from typing import Any
 
 from .athletics_views import _chart, _day, _downloads, _hero, _metrics, _num, _section, _table
-from .atlas import NODES, ROOT as ATLAS_ROOT
+from .atlas import NODES, ROOT as ATLAS_ROOT, lineage
 from .atlas_views import FEATURES, HOSTED
 from .gemini_log import INTENT_LABELS, VALID_INTENTS
+from .theory_map import entry_atlas_paths, parse_atlas_path_list
 from .workbench import APPLICATION_DOMAINS, RAP_BUCKETS, THEORY_CATEGORIES, TODO_PRIORITIES, VOICE_CHANNELS
 
 __all__ = [
@@ -252,6 +253,8 @@ def _gemini_mapper_section(data: dict[str, Any], prefix: str = "../") -> str:
             f'<td><span class="wb-channel">{_e(intent_lbl)}</span></td>'
             f'<td data-gemini-dest-cell="{_e(item["id"])}">{dest_link}</td>'
             f'<td><div style="display:flex;flex-wrap:wrap;gap:6px;">'
+            f'<button class="button ghost wb-run-study-btn" type="button" data-gemini-promote-theory="{_e(item["id"])}">📐 → Theory</button>'
+            f'<button class="button ghost wb-run-study-btn" type="button" data-gemini-promote-app="{_e(item["id"])}">⚙️ → Application</button>'
             f'<button class="button ghost wb-run-study-btn" type="button" data-gemini-promote-study="{_e(item["id"])}">📊 → Study Queue</button>'
             f'<button class="button ghost wb-run-study-btn" type="button" data-gemini-copy-tex="{_e(item["id"])}">🧠 Copy TeX</button>'
             f'</div></td>'
@@ -342,6 +345,113 @@ def _gemini_mapper_section(data: dict[str, Any], prefix: str = "../") -> str:
         "Export chats from Gemini on your phone to Google Docs, then sync & auto-map every topic straight onto its matching section of your website.",
         "wb-gemini-mapper",
         sync_box + add_form + table_html,
+    )
+
+
+def _multi_node_links_html(prefix: str, paths: list[str]) -> str:
+    """Render clickable hyperlink badges for 1..N mapped 3rd-layer subsections."""
+    if not paths:
+        return "—"
+    links = []
+    for idx, p in enumerate(paths):
+        node = NODES.get(p)
+        if not node:
+            continue
+        chain = lineage(node)
+        lbl = f"{chain[2].title} · {node.title}" if len(chain) > 2 else node.title
+        tag = "Primary" if idx == 0 and len(paths) > 1 else ""
+        links.append(
+            f'<a class="wb-linkage-pill wb-theory-leaf-pill" href="{_e(prefix + node.url)}" title="{_e(p)}">'
+            f'↗ {_e(lbl)}{f" ({tag})" if tag else ""}</a>'
+        )
+    return f'<div class="wb-crosslink-pills">{"".join(links)}</div>'
+
+
+def _whiteboard_themes_section(data: dict[str, Any], prefix: str = "../") -> str:
+    """Render the Monthly & Weekly Whiteboard Themes planner (S&E + B&E) inside Workbench/index.html."""
+    themes = data.get("whiteboardThemes", [])
+    all_leaf_opts = "".join(
+        f'<option value="{_e(leaf.path)}">{_e(field.title)} → {_e(topic.title)} → {_e(leaf.title)}</option>'
+        for field in ATLAS_ROOT.children
+        for topic in field.children
+        for leaf in topic.children
+    )
+    cards_html = []
+    for item in themes:
+        track = item.get("track", "S&E")
+        field_href = f"{prefix}{'Science-and-Engineering' if track == 'S&E' else 'Business-and-Economics'}/index.html"
+        track_full = "Science & Engineering (S&E)" if track == "S&E" else "Business & Economics (B&E)"
+        paths = item.get("atlasPathList") or parse_atlas_path_list(item.get("atlasPaths", ""))
+        eq_raw = str(item.get("equationLatex") or "").strip()
+        eq_block = (
+            f'<div class="wb-whiteboard-eq" aria-label="Whiteboard equation">\\[{escape(eq_raw)}\\]</div>'
+            if eq_raw
+            else ""
+        )
+        sub_txt = str(item.get("subtitle") or "").strip()
+        sub_chip = f' · <span class="wb-channel">{_e(sub_txt)}</span>' if sub_txt else ""
+        cards_html.append(
+            f'<article class="wb-pipe-card wb-whiteboard-card" data-wb-theme-id="{_e(item["id"])}" '
+            f'data-wb-theme-title="{_e(item["title"])}" data-wb-theme-sub="{_e(sub_txt)}" '
+            f'data-wb-theme-eq="{_e(eq_raw)}" data-wb-theme-paths="{_e(",".join(paths))}" '
+            f'data-wb-theme-notes="{_e(item.get("ideaNotes", ""))}">'
+            f'<div class="study-reg-head">'
+            f'<div><span class="eyebrow"><code>{_e(item["id"])}</code> · {_e(item.get("monthLabel", ""))} · Week of {_e(item.get("weekOf", ""))} · '
+            f'<a href="{_e(field_href)}">{_e(track_full)} ↗</a>{sub_chip}</span>'
+            f'<h3 style="margin:4px 0 0;">{_e(item["title"])}</h3></div>'
+            f'<div style="display:flex;flex-wrap:wrap;gap:6px;">'
+            f'<button class="button primary wb-run-study-btn" type="button" data-wb-theme-to-theory="{_e(item["id"])}">📐 Open in Theory Mapper</button>'
+            f'<button class="button ghost wb-run-study-btn" type="button" data-wb-theme-to-app="{_e(item["id"])}">⚙️ Draft Application</button>'
+            f'</div></div>'
+            f'{eq_block}'
+            f'<p style="margin:8px 0 0;color:#e4e8f7;line-height:1.58;">{_e(item.get("ideaNotes", ""))}</p>'
+            f'<div class="wb-crosslink-bar">'
+            f'<span class="wb-crosslink-label">🔗 Cross-Linked 3rd-Layer Subsections ({len(paths)}):</span>'
+            f'{_multi_node_links_html(prefix, paths)}'
+            f'</div></article>'
+        )
+
+    wb_form = f'''<details class="wb-schema-details" style="margin-top:14px;">
+      <summary>➕ Add a Weekly or Monthly Whiteboard Theme (S&amp;E or B&amp;E)</summary>
+      <form class="wb-form" id="wb-whiteboard-form" data-wb-table="whiteboardThemes" style="margin-top:12px;">
+        <div class="wb-form-grid">
+          <label for="wb-theme-month">Month<input id="wb-theme-month" name="monthLabel" type="text" value="November 2026" required></label>
+          <label for="wb-theme-week">Week starting<input id="wb-theme-week" name="weekOf" type="date" value="2026-11-23" required></label>
+          <label for="wb-theme-track">Field Track
+            <select id="wb-theme-track" name="track">
+              <option value="S&amp;E">S&amp;E · Science &amp; Engineering</option>
+              <option value="B&amp;E">B&amp;E · Business &amp; Economics</option>
+            </select>
+          </label>
+          <label for="wb-theme-subtitle">Whiteboard callout / lens <small>(optional)</small>
+            <input id="wb-theme-subtitle" name="subtitle" type="text" placeholder="e.g. Spatial AND Temporal">
+          </label>
+          <label class="wb-wide" for="wb-theme-title">Weekly Theme Title
+            <input id="wb-theme-title" name="title" type="text" required placeholder="e.g. Boundaries, Surfaces &amp; the Continuity Equation">
+          </label>
+          <label class="wb-wide" for="wb-theme-eq">Whiteboard Equation (LaTeX, optional)
+            <input id="wb-theme-eq" name="equationLatex" type="text" placeholder="e.g. \\frac{{d}}{{dt}} \\iiint_V \\rho \\, dV = -\\iint_S \\vec{{J}} \\cdot d\\vec{{S}}">
+          </label>
+          <label class="wb-wide" for="wb-theme-leaf-add">Attach 3rd-Layer Subsections (select one or more to cross-link)
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <select id="wb-theme-leaf-add" style="flex:1 1 280px;"><option value="">Pick a 3rd-layer subsection to attach…</option>{all_leaf_opts}</select>
+              <input id="wb-theme-paths" name="atlasPaths" type="text" style="flex:1 1 280px;" required placeholder="Comma-separated Atlas paths (auto-filled as you pick)">
+            </div>
+          </label>
+          <label class="wb-wide" for="wb-theme-notes">Website Idea &amp; Weekly Plan
+            <textarea id="wb-theme-notes" name="ideaNotes" class="wb-auto-grow" rows="2" placeholder="How should Gemini chats, Theory, and Application connect on the site this week?"></textarea>
+          </label>
+        </div>
+        <div class="wb-form-actions"><button class="button primary" type="submit">Save Whiteboard Theme +</button></div>
+      </form>
+    </details>'''
+
+    return _section(
+        "WB",
+        "Whiteboard · Monthly & Weekly S&E + B&E Themes",
+        "Weekly Science & Engineering and Business & Economics themes from your whiteboard — bridged into Gemini Chats, multi-section Theory, Applications, and cross-linked 3rd-layer pages.",
+        "wb-whiteboard-themes",
+        f'<div class="wb-pipeline-grid" id="wb-whiteboard-cards">{"".join(cards_html)}</div>' + wb_form,
     )
 
 
@@ -548,93 +658,177 @@ def workbench_body(data: dict[str, Any], prefix: str = "../") -> str:
       <button class="button ghost" type="button" data-wb-github="studyQueue">Open in GitHub Mobile ↗</button></div>
     </form>'''
 
-    # 1B. Learn / Theory Queue (Foundations & Subsubsection Introductions from Scratch)
+    # 1B. Learn / Theory Queue (Google Doc -> Multi-Subsection Mapper + First-Principles Foundations)
     theory_cat_options = "".join(f'<option value="{_e(c)}">{_e(c)}</option>' for c in THEORY_CATEGORIES)
-    theory_tbody = "".join(
-        f'<tr data-theory-row="{_e(t["id"])}"><th scope="row" class="wb-col-id"><code>{_e(t["id"])}</code></th>'
-        f'<td class="wb-col-date">{_e(t["createdOn"])}</td>'
-        f'<td><span class="wb-channel">{_e(t["category"])}</span></td>'
-        f'<td><strong>{_e(t["title"])}</strong></td>'
-        f'<td>{_node_link(prefix, t["atlasPath"])}</td>'
-        f'<td>{_e(t["scopePrompt"])}</td>'
-        f'<td>{_render_linkages_badges(prefix, t.get("linkages", ""))}</td>'
-        f'<td>{_status_badge(t["status"])}</td>'
-        f'<td><button class="button ghost wb-run-study-btn" type="button" '
-        f'data-run-study-id="{_e(t["id"])}" '
-        f'data-study-title="Theory: {_e(t["title"])}" '
-        f'data-study-path="{_e(t["atlasPath"])}" '
-        f'data-study-question="{_e(t["scopePrompt"])}" '
-        f'data-study-dataset="First-principles textbook &amp; peer-reviewed theoretical derivation ({_e(t["category"])})">'
-        f'{"↻ Re-Derive Theory" if t["status"] == "published" else "▶ Derive Theory Now"}</button></td></tr>'
-        for t in data.get("theoryQueue", [])
+    all_leaf_picker_options = "".join(
+        f'<option value="{_e(leaf.path)}">{_e(field.title)} → {_e(topic.title)} → {_e(leaf.title)}</option>'
+        for field in ATLAS_ROOT.children
+        for topic in field.children
+        for leaf in topic.children
     )
+    gemini_link_options = '<option value="">None / standalone Theory note</option>' + "".join(
+        f'<option value="{_e(g["id"])}" data-gem-title="{_e(g["title"])}" data-gem-path="{_e(g["atlasPath"])}" data-gem-summary="{_e(g["summary"])}">'
+        f'{_e(g["id"])} · {_e(g["title"][:68])}</option>'
+        for g in data.get("geminiMappings", [])
+    )
+    theory_rows_html = []
+    for t in data.get("theoryQueue", []):
+        t_paths = t.get("atlasPaths") or entry_atlas_paths(t)
+        eq_raw = str(t.get("governingEquation") or "").strip()
+        eq_snippet = (
+            f'<div class="wb-whiteboard-eq wb-table-eq">\\({escape(eq_raw)}\\)</div>'
+            if eq_raw
+            else ""
+        )
+        doc_raw = str(t.get("docUrl") or "").strip()
+        doc_tag = (
+            f' · <a href="{_e(doc_raw)}" target="_blank" rel="noopener noreferrer">📄 Doc ↗</a>'
+            if doc_raw.startswith("http")
+            else ""
+        )
+        gem_raw = str(t.get("geminiId") or "").strip()
+        gem_tag = f' · <code>{_e(gem_raw)}</code>' if gem_raw else ""
+        theory_rows_html.append(
+            f'<tr data-theory-row="{_e(t["id"])}" data-theory-title="{_e(t["title"])}" '
+            f'data-theory-paths="{_e(",".join(t_paths))}" data-theory-eq="{_e(eq_raw)}" '
+            f'data-theory-scope="{_e(t["scopePrompt"])}">'
+            f'<th scope="row" class="wb-col-id"><code>{_e(t["id"])}</code></th>'
+            f'<td class="wb-col-date">{_e(t["createdOn"])}</td>'
+            f'<td><span class="wb-channel">{_e(t["category"])}</span></td>'
+            f'<td><strong>{_e(t["title"])}</strong>{doc_tag}{gem_tag}{eq_snippet}</td>'
+            f'<td>{_multi_node_links_html(prefix, t_paths)}</td>'
+            f'<td>{_e(t["scopePrompt"])}</td>'
+            f'<td>{_render_linkages_badges(prefix, t.get("linkages", ""))}</td>'
+            f'<td>{_status_badge(t["status"])}</td>'
+            f'<td><div style="display:flex;flex-wrap:wrap;gap:6px;">'
+            f'<button class="button ghost wb-run-study-btn" type="button" data-theory-promote-app="{_e(t["id"])}">⚙️ → Application</button>'
+            f'<button class="button ghost wb-run-study-btn" type="button" data-theory-copy-tex="{_e(t["id"])}">🧠 Copy TeX</button>'
+            f'</div></td></tr>'
+        )
+    theory_tbody = "".join(theory_rows_html)
     theory_table = (
         '<div class="sports-table-wrap" role="region" aria-label="Learn and Theory queue" tabindex="0">'
-        '<table id="workbench-theory-table"><caption>Learn / Theory Queue — First-Principles Foundations &amp; Subsubsection Introductions</caption>'
+        '<table id="workbench-theory-table"><caption>Theory Foundations &amp; Multi-Subsection Map — every mapped 3rd-layer page cross-links to its sibling sections</caption>'
         '<thead><tr><th scope="col">ID</th><th scope="col">Date</th><th scope="col">Category</th>'
-        '<th scope="col">Theory Topic</th><th scope="col">Destination</th><th scope="col">Derivation / Scope</th>'
-        '<th scope="col">Linkages</th><th scope="col">Status</th><th scope="col">Run</th></tr></thead>'
+        '<th scope="col">Theory &amp; Governing Law</th><th scope="col">Mapped 3rd-Layer Subsections</th><th scope="col">First-Principles Synthesis &amp; Boundaries</th>'
+        '<th scope="col">Linkages</th><th scope="col">Status</th><th scope="col">Bridge</th></tr></thead>'
         f'<tbody id="wb-theory-body">{theory_tbody}</tbody></table></div>'
     )
     theory_form = f'''<form class="wb-form wb-snap-target" id="wb-theory-form" data-wb-table="theoryQueue">
       <div class="wb-form-head">
-        <h3>02 · Learn / Theory: Introduce a subsubsection from scratch or derive first principles</h3>
-        <span class="wb-auth-pill">Engineering Triad · Step 1: Theory</span>
+        <h3>02 · Theory Mapper: Pull a Google Doc (or Gemini Chat) &amp; map across one or more 3rd-layer subsections</h3>
+        <span class="wb-auth-pill">Distinct from Empirical Studies · Cross-Links All Mapped 3rd-Layer Pages</span>
       </div>
       <div class="wb-form-grid">
-        <label for="wb-theory-category">Theory category <small>(default: General Introduction from Scratch)</small><select id="wb-theory-category" name="category">{theory_cat_options}</select></label>
-        <label for="wb-theory-title">Theory module title <small>(auto-grows)</small><textarea id="wb-theory-title" name="title" class="wb-auto-grow" rows="1" required maxlength="500" placeholder="e.g. Introduction to Non-Equilibrium Thermodynamics &amp; Entropy Production"></textarea></label>
-        {_cascading_atlas_select("wb-theory", "Theory")}
-        <label class="wb-wide" for="wb-theory-scope">Foundational concepts &amp; equations to derive <small>(auto-expands)</small><textarea id="wb-theory-scope" name="scopePrompt" class="wb-auto-grow" rows="3" required maxlength="4000" placeholder="What laws, axioms, or mathematical derivations should this module build from scratch for the webpage and Mental Map?"></textarea></label>
-        <label class="wb-wide" for="wb-theory-linkages">Interconnected Linkages <small>(comma-separated Study/Application IDs or Atlas paths)</small><input id="wb-theory-linkages" name="linkages" type="text" placeholder="e.g. ST-11-00, AP-04, Science-and-Engineering/Physics/Thermodynamics"></label>
+        <label class="wb-wide" for="wb-theory-doc-url">Ingest a Theory Google Doc URL <small>(optional — pulls text below &amp; auto-recommends matching 3rd-layer subsections for 0 tokens)</small>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <input id="wb-theory-doc-url" name="docUrl" type="url" style="flex:1 1 280px;" placeholder="https://docs.google.com/document/d/... (anyone-with-link Google Doc)">
+            <button class="button ghost" type="button" id="wb-theory-pull-doc-btn">📲 Pull Google Doc into Theory</button>
+          </div>
+        </label>
+        <label for="wb-theory-gemini-link">Bridge from a Mapped Gemini Chat <small>(optional)</small>
+          <select id="wb-theory-gemini-link" name="geminiId">{gemini_link_options}</select>
+        </label>
+        <label for="wb-theory-category">Theory lens / category<select id="wb-theory-category" name="category">{theory_cat_options}</select></label>
+        <label class="wb-wide" for="wb-theory-title">Theory title <small>(auto-grows)</small><textarea id="wb-theory-title" name="title" class="wb-auto-grow" rows="1" required maxlength="500" placeholder="e.g. Boundaries, Surfaces &amp; the Continuity Equation (Spatial &amp; Temporal Conservation)"></textarea></label>
+        <label class="wb-wide" for="wb-theory-equation">Governing equation / mathematical formalism <small>(optional LaTeX — rendered on all mapped 3rd-layer pages)</small>
+          <input id="wb-theory-equation" name="governingEquation" type="text" placeholder="e.g. \\frac{{d}}{{dt}} \\iiint_V \\rho \\, dV = -\\iint_S \\vec{{J}} \\cdot d\\vec{{S}}">
+        </label>
+        {_cascading_atlas_select("wb-theory", "Primary Theory")}
+        <div class="wb-wide wb-multisection-box">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
+            <strong>🔗 Map Across Multiple 3rd-Layer Subsections (creates bidirectional hyperlinks between all selected pages)</strong>
+            <button class="button ghost wb-run-study-btn" type="button" id="wb-theory-suggest-btn">⚡ Suggest Matching Subsections (0 Tokens)</button>
+          </div>
+          <div id="wb-theory-suggested-chips" class="wb-crosslink-pills" style="margin-top:8px;" aria-live="polite"></div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
+            <select id="wb-theory-add-leaf-select" style="flex:1 1 280px;"><option value="">➕ Attach another 3rd-layer subsection to cross-link…</option>{all_leaf_picker_options}</select>
+            <input id="wb-theory-secondary-paths" name="secondaryPaths" type="text" style="flex:1 1 260px;" placeholder="Additional 3rd-layer paths (comma-separated, auto-managed)">
+          </div>
+          <div id="wb-theory-selected-leaves" class="wb-crosslink-pills" style="margin-top:8px;"></div>
+        </div>
+        <label class="wb-wide" for="wb-theory-scope">First-principles synthesis, spatial/temporal boundaries &amp; intuition <small>(auto-expands)</small><textarea id="wb-theory-scope" name="scopePrompt" class="wb-auto-grow" rows="4" required maxlength="6000" placeholder="Paste or pull your Google Doc notes, boundary conditions, axioms, and cross-domain connections..."></textarea></label>
+        <label class="wb-wide" for="wb-theory-linkages">Interconnected Linkages <small>(optional Whiteboard/Application/Gemini/Study IDs, e.g. <code>WB-01, AP-04, GM-02</code>)</small><input id="wb-theory-linkages" name="linkages" type="text" placeholder="e.g. WB-01, AP-01, GM-01"></label>
       </div>
-      <div class="wb-form-actions"><button class="button primary" type="submit">Save to Theory Queue +</button>
-      <button class="button ghost" type="button" data-wb-github="theoryQueue">Open in GitHub Mobile ↗</button></div>
+      <div class="wb-form-actions">
+        <button class="button primary" type="submit">⚡ Save &amp; Cross-Link Theory Across Subsections +</button>
+        <button class="button ghost" type="button" id="wb-theory-ai-map-btn">✨ Extract Equations &amp; Multi-Map via Gemini API</button>
+        <button class="button ghost" type="button" data-wb-github="theoryQueue">Open in GitHub Mobile ↗</button>
+      </div>
     </form>'''
 
-    # 1C. Applications Queue (Connecting Theory to Real-World Engineering & Societal Benefit)
+    # 1C. Applications Queue (Connecting Theory & Gemini Chats to Real-World Systems & Policy)
     app_domain_options = "".join(f'<option value="{_e(d)}">{_e(d)}</option>' for d in APPLICATION_DOMAINS)
-    app_tbody = "".join(
-        f'<tr data-app-row="{_e(a["id"])}"><th scope="row" class="wb-col-id"><code>{_e(a["id"])}</code></th>'
-        f'<td class="wb-col-date">{_e(a["createdOn"])}</td>'
-        f'<td><span class="wb-channel">{_e(a["domain"])}</span></td>'
-        f'<td><strong>{_e(a["title"])}</strong></td>'
-        f'<td>{_node_link(prefix, a["atlasPath"])}</td>'
-        f'<td>{_e(a["systemDesign"])}</td>'
-        f'<td>{_e(a["societalBenefit"])}</td>'
-        f'<td>{_render_linkages_badges(prefix, a.get("linkages", ""))}</td>'
-        f'<td>{_status_badge(a["status"])}</td>'
-        f'<td><button class="button ghost wb-run-study-btn" type="button" '
-        f'data-run-study-id="{_e(a["id"])}" '
-        f'data-study-title="Application: {_e(a["title"])}" '
-        f'data-study-path="{_e(a["atlasPath"])}" '
-        f'data-study-question="Engineering Design: {_e(a["systemDesign"])} | Societal Benefit: {_e(a["societalBenefit"])}" '
-        f'data-study-dataset="Engineering system benchmarks &amp; real-world deployment data ({_e(a["domain"])})">'
-        f'{"↻ Re-Model Application" if a["status"] == "published" else "▶ Build Application Now"}</button></td></tr>'
-        for a in data.get("applicationsQueue", [])
+    theory_link_options = '<option value="">Select governing Theory (optional)…</option>' + "".join(
+        f'<option value="{_e(t["id"])}" data-th-title="{_e(t["title"])}" data-th-paths="{_e(",".join(t.get("atlasPaths") or [t["atlasPath"]]))}">'
+        f'{_e(t["id"])} · {_e(t["title"][:68])}</option>'
+        for t in data.get("theoryQueue", [])
     )
+    app_rows_html = []
+    for a in data.get("applicationsQueue", []):
+        a_paths = a.get("atlasPaths") or entry_atlas_paths(a)
+        doc_raw_a = str(a.get("docUrl") or "").strip()
+        doc_tag_a = (
+            f' · <a href="{_e(doc_raw_a)}" target="_blank" rel="noopener noreferrer">📄 Doc ↗</a>'
+            if doc_raw_a.startswith("http")
+            else ""
+        )
+        app_rows_html.append(
+            f'<tr data-app-row="{_e(a["id"])}" data-app-title="{_e(a["title"])}" '
+            f'data-app-paths="{_e(",".join(a_paths))}" data-app-design="{_e(a["systemDesign"])}" '
+            f'data-app-benefit="{_e(a["societalBenefit"])}">'
+            f'<th scope="row" class="wb-col-id"><code>{_e(a["id"])}</code></th>'
+            f'<td class="wb-col-date">{_e(a["createdOn"])}</td>'
+            f'<td><span class="wb-channel">{_e(a["domain"])}</span></td>'
+            f'<td><strong>{_e(a["title"])}</strong>{doc_tag_a}</td>'
+            f'<td>{_multi_node_links_html(prefix, a_paths)}</td>'
+            f'<td>{_e(a["systemDesign"])}</td>'
+            f'<td>{_e(a["societalBenefit"])}</td>'
+            f'<td>{_render_linkages_badges(prefix, a.get("linkages", ""))}</td>'
+            f'<td>{_status_badge(a["status"])}</td>'
+            f'<td><div style="display:flex;flex-wrap:wrap;gap:6px;">'
+            f'<button class="button ghost wb-run-study-btn" type="button" data-app-promote-study="{_e(a["id"])}">📊 → Study Seed</button>'
+            f'<button class="button ghost wb-run-study-btn" type="button" data-app-copy-tex="{_e(a["id"])}">🧠 Copy TeX</button>'
+            f'</div></td></tr>'
+        )
+    app_tbody = "".join(app_rows_html)
     app_table = (
         '<div class="sports-table-wrap" role="region" aria-label="Engineering Applications queue" tabindex="0">'
-        '<table id="workbench-apps-table"><caption>Applications Queue — How Fundamentals Apply to Real-World Systems &amp; Societal Benefit</caption>'
+        '<table id="workbench-apps-table"><caption>Applications Queue — Real-World Engineering &amp; Policy Systems Grounded in Theory</caption>'
         '<thead><tr><th scope="col">ID</th><th scope="col">Date</th><th scope="col">Domain</th>'
-        '<th scope="col">Application</th><th scope="col">Destination</th><th scope="col">System Design</th>'
-        '<th scope="col">Societal Benefit</th><th scope="col">Linkages</th><th scope="col">Status</th><th scope="col">Run</th></tr></thead>'
+        '<th scope="col">Application</th><th scope="col">Mapped 3rd-Layer Subsections</th><th scope="col">System Design</th>'
+        '<th scope="col">Societal Benefit</th><th scope="col">Linkages</th><th scope="col">Status</th><th scope="col">Bridge</th></tr></thead>'
         f'<tbody id="wb-apps-body">{app_tbody}</tbody></table></div>'
     )
     app_form = f'''<form class="wb-form wb-snap-target" id="wb-app-form" data-wb-table="applicationsQueue">
       <div class="wb-form-head">
-        <h3>03 · Applications: Connect theoretical fundamentals to real-world engineering &amp; societal benefit</h3>
-        <span class="wb-auth-pill">Engineering Triad · Step 2: Application</span>
+        <h3>03 · Applications Mapper: Connect Theory or a Google Doc to real-world systems &amp; multi-section links</h3>
+        <span class="wb-auth-pill">Distinct from Empirical Studies · Links Back to Governing Theory</span>
       </div>
       <div class="wb-form-grid">
-        <label for="wb-app-domain">Engineering domain<select id="wb-app-domain" name="domain">{app_domain_options}</select></label>
-        <label for="wb-app-title">Application title <small>(auto-grows)</small><textarea id="wb-app-title" name="title" class="wb-auto-grow" rows="1" required maxlength="500" placeholder="e.g. Solid-State Sensor Array for Urban Air Quality"></textarea></label>
-        {_cascading_atlas_select("wb-app", "Application")}
-        <label class="wb-wide" for="wb-app-design">System mechanism &amp; implementation <small>(auto-expands)</small><textarea id="wb-app-design" name="systemDesign" class="wb-auto-grow" rows="2" required maxlength="3000" placeholder="How do the physical/mathematical fundamentals get engineered into a working device, algorithm, or policy?"></textarea></label>
-        <label class="wb-wide" for="wb-app-benefit">Positive benefit to society <small>(auto-expands)</small><textarea id="wb-app-benefit" name="societalBenefit" class="wb-auto-grow" rows="2" required maxlength="2000" placeholder="What concrete human, economic, environmental, or safety problem does this solve at scale?"></textarea></label>
-        <label class="wb-wide" for="wb-app-linkages">Interconnected Linkages <small>(comma-separated Study/Theory IDs or Atlas paths)</small><input id="wb-app-linkages" name="linkages" type="text" placeholder="e.g. ST-11-00, TH-04, Science-and-Engineering/Physics/Thermodynamics"></label>
+        <label class="wb-wide" for="wb-app-doc-url">Ingest an Application Google Doc URL <small>(optional — pulls design notes straight into the fields below)</small>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <input id="wb-app-doc-url" name="docUrl" type="url" style="flex:1 1 280px;" placeholder="https://docs.google.com/document/d/... (anyone-with-link Google Doc)">
+            <button class="button ghost" type="button" id="wb-app-pull-doc-btn">📲 Pull Google Doc into Application</button>
+          </div>
+        </label>
+        <label for="wb-app-theory-link">Grounded in Theory Module <small>(inherits 3rd-layer links)</small>
+          <select id="wb-app-theory-link" name="theoryId">{theory_link_options}</select>
+        </label>
+        <label for="wb-app-domain">Engineering / policy domain<select id="wb-app-domain" name="domain">{app_domain_options}</select></label>
+        <label class="wb-wide" for="wb-app-title">Application title <small>(auto-grows)</small><textarea id="wb-app-title" name="title" class="wb-auto-grow" rows="1" required maxlength="500" placeholder="e.g. Solid-State Sensor Array or Fiscal Stabilization Rule"></textarea></label>
+        {_cascading_atlas_select("wb-app", "Primary Application")}
+        <label class="wb-wide" for="wb-app-add-leaf-select">Additional Cross-Linked 3rd-Layer Subsections <small>(optional)</small>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <select id="wb-app-add-leaf-select" style="flex:1 1 280px;"><option value="">➕ Attach another 3rd-layer subsection…</option>{all_leaf_picker_options}</select>
+            <input id="wb-app-secondary-paths" name="secondaryPaths" type="text" style="flex:1 1 260px;" placeholder="Additional 3rd-layer paths (comma-separated)">
+          </div>
+        </label>
+        <label class="wb-wide" for="wb-app-design">System mechanism &amp; implementation <small>(auto-expands)</small><textarea id="wb-app-design" name="systemDesign" class="wb-auto-grow" rows="3" required maxlength="4000" placeholder="How do the theoretical laws &amp; boundary conditions get engineered into a working device, algorithm, or policy?"></textarea></label>
+        <label class="wb-wide" for="wb-app-benefit">Positive benefit / real-world outcome <small>(auto-expands)</small><textarea id="wb-app-benefit" name="societalBenefit" class="wb-auto-grow" rows="2" required maxlength="2500" placeholder="What concrete human, economic, infrastructure, or safety problem does this solve?"></textarea></label>
+        <label class="wb-wide" for="wb-app-linkages">Interconnected Linkages <small>(comma-separated Theory/Gemini/Study IDs or Atlas paths)</small><input id="wb-app-linkages" name="linkages" type="text" placeholder="e.g. TH-05, WB-01, GM-01"></label>
       </div>
-      <div class="wb-form-actions"><button class="button primary" type="submit">Save to Applications Queue +</button>
+      <div class="wb-form-actions"><button class="button primary" type="submit">⚡ Save &amp; Cross-Link Application +</button>
       <button class="button ghost" type="button" data-wb-github="applicationsQueue">Open in GitHub Mobile ↗</button></div>
     </form>'''
 
@@ -914,10 +1108,11 @@ def workbench_body(data: dict[str, Any], prefix: str = "../") -> str:
           <h1>Theory first.<br>Apply &amp; <em>study.</em></h1>
           <p class="sports-deck">Built around the engineering triad: understand foundational <strong>Theory</strong> from first principles, engineer real-world <strong>Applications</strong>, and test empirical <strong>Studies</strong> with Pandas &amp; data — plus site to-dos, spontaneous rap bars, and voice memos.</p>
           <div class="toolbar">
-            <a class="button primary" href="#wb-gemini-form" data-wb-jump="wb-gemini-form">00 · Gemini → Site Map</a>
-            <a class="button ghost" href="#wb-study-form" data-wb-jump="wb-study-form">01 · Add Study</a>
-            <a class="button ghost" href="#wb-theory-form" data-wb-jump="wb-theory-form">02 · Learn / Theory</a>
+            <a class="button primary" href="#wb-whiteboard-themes" data-wb-jump="wb-whiteboard-themes">📋 Whiteboard Themes</a>
+            <a class="button ghost" href="#wb-gemini-form" data-wb-jump="wb-gemini-form">00 · Gemini → Site Map</a>
+            <a class="button ghost" href="#wb-theory-form" data-wb-jump="wb-theory-form">02 · Theory Doc Mapper</a>
             <a class="button ghost" href="#wb-app-form" data-wb-jump="wb-app-form">03 · Applications</a>
+            <a class="button ghost" href="#wb-study-form" data-wb-jump="wb-study-form">01 · Add Study</a>
             <a class="button ghost" href="#wb-todo-form" data-wb-jump="wb-todo-form">04 · Add To-Do</a>
             <a class="button ghost" href="#wb-lyric-form" data-wb-jump="wb-lyric-form">05 · Drop Bars</a>
             <a class="button ghost" href="#wb-voice-form" data-wb-jump="wb-voice-form">06 · Record Voice</a>
@@ -925,8 +1120,8 @@ def workbench_body(data: dict[str, Any], prefix: str = "../") -> str:
         </div>
         <aside class="wb-status-card" aria-label="Database status">
           <p class="eyebrow"><span class="status-dot"></span> Relational store active · <span data-wb-auth-indicator>🔒 Admin locked</span></p>
-          <h2>8 tables · SQLite + Gemini Doc Sync</h2>
-          <p>Backed by <code>records/workbench/workbench.db</code>. Export Gemini chats on your phone to Google Docs to auto-map interests onto the 216 site sections, or press <strong>Unlock Admin</strong> to run Gemini 4 Argon.</p>
+          <h2>9 tables · SQLite + Google Doc Mappers</h2>
+          <p>Backed by <code>records/workbench/workbench.db</code>. Map Gemini phone chats or Theory Google Docs across one or more 3rd-layer sections with bidirectional hyperlinks, or press <strong>Unlock Admin</strong> to run Gemini 4 Argon.</p>
           <div class="wb-export-bar">
             <button class="button primary" type="button" data-wb-auth-open>🔐 Unlock Admin</button>
             <button class="button ghost" type="button" id="wb-export-json">Export local additions · JSON ↓</button>
@@ -936,6 +1131,7 @@ def workbench_body(data: dict[str, Any], prefix: str = "../") -> str:
         </aside>
       </header>
       {metrics}
+      {_whiteboard_themes_section(data, prefix)}
       {_gemini_mapper_section(data, prefix)}
       {_section("01", "To study with data (Engineering Triad · Step 3)", "Add a study above, sort by Date or Visit Rank, and hover/tap any Study link to inspect or Re-Study.", "wb-studies-title",
                 '<p>Each Study title below is an interactive PowerBI-style tooltip link: hover over it on desktop (or tap it on mobile) to view its target Atlas destination, full research question, visit count, Re-Study dataset scope (New Datasets and/or Updated Site Datasets), or <strong>▶ Run study now</strong> trigger. Adding a second study to an existing subsubsection automatically stacks a new Study Tab below the first one.</p>'
@@ -1894,7 +2090,7 @@ def reminders_dashboard_body(data: dict[str, Any], prefix: str = "../") -> str:
              actions, art)}
       {gate}
       <div data-wb-admin-only hidden>
-        <p class="sports-scope">Admin Session Active · Default email <code>l2mcgrat@uwaterloo.ca</code> armed · Backed by <code>reabs_reminders</code> in <code>records/workbench/workbench.db</code>.</p>
+        <p class="sports-scope">Admin Session Active · The cloud scheduler reads <code>records/workbench/workbench.json</code> every hour, queues each phone push for its exact time, and records Done / Mute replies from your phone. Email copies to <code>l2mcgrat@uwaterloo.ca</code> go out only once an ntfy access token is saved as the <code>NTFY_TOKEN</code> repository secret, because ntfy.sh no longer sends email for anonymous senders. A reminder marked "This browser only" is not in that file yet.</p>
         {kpis}
         {_section("01", "Email & text delivery channels", "Default uwaterloo.ca email, test buttons, optional email manager, and two-way reply commands.", "reabs-channels-title", channels_html)}
         {_section("02", "REABS reminder queue & scheduler", "Add a REABS task, auto-lookup phone numbers via Google/Gemini (or set N/A), toggle reminders, or mark completed with hours.", "reabs-queue-title", add_form_html + active_table_html)}

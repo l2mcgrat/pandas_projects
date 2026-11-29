@@ -10,6 +10,7 @@ from .atlas import NODES, ROOT, Node, anchor, lineage, parent
 from .coin_flip import mario_coin_floating_badge_html
 from .gemini_log import atlas_gemini_cards_html
 from .icons import icon_svg
+from .theory_map import atlas_theory_app_cards_html, atlas_whiteboard_banner_html
 
 TONES = ("science", "business", "career", "sports", "gaming", "language")
 POINTS = {"top": (300, 78), "upper-left": (108, 189), "upper-right": (492, 189),
@@ -76,11 +77,21 @@ DATABASE_LEAVES = (
     "Language-and-Programming/Coding-Projects/Database-Exploration",
     "Language-and-Programming/Coding-Projects/Relational-Database-Development",
 )
+FINANCE_LEAVES = tuple(f"Overall-Performance/Finances/{leaf}" for leaf in (
+    "Cash-Flow-and-Budgeting", "Savings-and-Net-Worth", "Investing-and-Portfolio", "Income-and-Compensation",
+    "Tax-and-Cost-Optimization", "Financial-Goals-and-Milestones"))
+TIME_LEDGER = "Overall-Performance/Time/Time-Allocation-Ledger/index.html"
+DEEP_WORK = "Overall-Performance/Time/Deep-Work-and-Focus/index.html"
+TIME_TRACKER = "Overall-Performance/Time-Tracker/index.html"  # an app, attached beside the six Time destinations
+HABITS = "Overall-Performance/Stability/Daily-Routines-and-Habits/index.html"
+CONNECTIONS = "Overall-Performance/Stability/Social-and-Relationships/index.html"
+STEAM = "Sports-and-Entertainment/Gaming/Steam/index.html"
 # Dynamic Programming renders its selection rule but has no solutions yet, so it is not "Live".
 HOSTED = frozenset(route.removesuffix("/index.html") for route in (
     QUANTUM, ALGORITHMS, REPORT, RULES, DASHBOARD, PITCH, FEELINGS, VOCABULARY, RUNNING, SWIMMING, WEIGHTLIFTING,
-    SMASH_HUB, SLEEP, DIET, MACRO_STUDY, ALBERTA_STUDY, GAS_STUDY, SODIUM_STUDY, AI_COST_STUDY, GEN_TAX_STUDY)) | frozenset(
-    path for path in LEETCODE_LEAVES + RAP_LEAVES + DATABASE_LEAVES if not path.endswith("Dynamic-Programming"))
+    SMASH_HUB, SLEEP, DIET, MACRO_STUDY, ALBERTA_STUDY, GAS_STUDY, SODIUM_STUDY, AI_COST_STUDY, GEN_TAX_STUDY, TIME_LEDGER,
+    DEEP_WORK, HABITS, CONNECTIONS, STEAM)) | frozenset(
+    path for path in LEETCODE_LEAVES + RAP_LEAVES + DATABASE_LEAVES + FINANCE_LEAVES if not path.endswith("Dynamic-Programming"))
 
 
 @dataclass(frozen=True)
@@ -149,6 +160,20 @@ _SMASH_1V1 = Feature(SMASH_1V1, "Smash · 1v1 Series", "1v1 History (vs. Friends
 _COIN_FLIP = Feature(COIN_FLIP, "Mario Coin · Decision Lab", "Coin Flip & Override Tracker",
                      "Interactive 3D Mario coin flipper + Google Doc log tracking every decision and gut-check override.",
                      "Overall-Performance/Stability/Emotional-Regulation", date="2026-11-08")
+_TRACKER = Feature(TIME_TRACKER, "App · Locked", "Time Tracker",
+                   "Log what the hours went to, from the phone or the laptop: bucket, activity, what was playing, who with, and a note.",
+                   "Overall-Performance/Time/Time-Allocation-Ledger", date="2026-11-28")
+_LEDGER = Feature(TIME_LEDGER, "Time · Ledger", "Time Allocation Ledger", "Each week against 168 hours, with every assumption listed.",
+                  "Overall-Performance/Time/Time-Allocation-Ledger", date="2026-11-28")
+_HABITS = Feature(HABITS, "Stability · Habits", "Daily Routines & Habits", "Which habits held on which days, streaks, and how regular each weekday is.",
+                  "Overall-Performance/Stability/Daily-Routines-and-Habits", date="2026-11-28")
+_CONNECTIONS = Feature(CONNECTIONS, "App · Locked", "Connections web", "People, groups and how strong each tie is, with dated notes.",
+                       "Overall-Performance/Stability/Social-and-Relationships", date="2026-11-28")
+# One primary button at the top of a branch page, ahead of the Mental Map link.
+BRANCH_ACTIONS: dict[str, tuple[str, str]] = {
+    "Overall-Performance/Time": ("Open the Time Tracker", TIME_TRACKER),
+    "Overall-Performance/Stability": ("Open the connections web", CONNECTIONS),
+}
 _MAP = Feature(MENTAL_MAP, "The connecting thread", "Mental Map", "The notebook behind every field, now in the site's 6 × 6 × 6 outline.",
                "root", date="2026-10-04")
 _GUIDE = Feature(GUIDE, "Guide · PDF", "Adding notes to the Mental Map", "From a Gemini chat log to the right subsubsection, checked and built.",
@@ -257,8 +282,9 @@ FEATURES: dict[str, tuple[Feature, ...]] = {
                                                             date="2026-10-04"),),
     "Sports-and-Entertainment/Sports-Analytics": (_UFC, _NBA),
     PREDICTIONS: (_UFC, _NBA),
-    "Overall-Performance": (_RUN, _SWIM, _LIFT, _SLEEP, _DIET, _COIN_FLIP),
-    "Overall-Performance/Stability": (_COIN_FLIP,),
+    "Overall-Performance": (_TRACKER, _RUN, _SWIM, _LIFT, _SLEEP, _DIET, _LEDGER, _HABITS, _COIN_FLIP),
+    "Overall-Performance/Time": (_TRACKER, _LEDGER),
+    "Overall-Performance/Stability": (_HABITS, _CONNECTIONS, _COIN_FLIP),
     "Overall-Performance/Stability/Emotional-Regulation": (_COIN_FLIP,),
     _ATHLETICS: (_RUN, _SWIM, _LIFT),
     _HEALTH: (_SLEEP, _DIET),
@@ -395,7 +421,13 @@ def _siblings(node: Node) -> str:
             f'<ol>{"".join(links)}</ol></nav>')
 
 
-def branch_stage(node: Node, mental: dict[str, str], available, gemini_mappings: tuple[dict, ...] | list[dict] = ()) -> str:
+def branch_stage(
+    node: Node,
+    mental: dict[str, str],
+    available,
+    gemini_mappings: tuple[dict, ...] | list[dict] = (),
+    workbench: dict | None = None,
+) -> str:
     """Breadcrumbs, copy and hexagon for a field (depth 1) or topic (depth 2)."""
     root = prefix(node)
     chain = lineage(node)
@@ -405,20 +437,37 @@ def branch_stage(node: Node, mental: dict[str, str], available, gemini_mappings:
         f'<li><a class="atlas-hover" href="{_e(root + child.url)}">{icon_svg(child.key)}<span><strong>{_e(child.title)}</strong>'
         f'<small>{_e(child.tagline or _status(child))}</small></span></a></li>' for child in node.children)
     coin_badge = mario_coin_floating_badge_html(root) if node.path == "Overall-Performance" else ""
+    wb_banner = atlas_whiteboard_banner_html(node.path, workbench, root) if node.depth == 1 else ""
     gem_html = atlas_gemini_cards_html(node.path, list(gemini_mappings), root) if node.depth >= 2 else ""
+    action = BRANCH_ACTIONS.get(node.path)
+    lead_button = (f'<a class="button primary" href="{_e(root + action[1])}">{_e(action[0])} <span aria-hidden="true">↗</span></a>' if action else "")
+    map_class = "button ghost" if action else "button primary"
     return f'''{crumbs(node)}<section class="atlas-stage tone-{tone(node)}"><div class="atlas-copy"><p class="eyebrow"><span class="status-dot"></span> {_e(eyebrow)}</p>
       <h1>{_e(node.title)}</h1><p class="lede">{_e(node.tagline)}</p>
-      <div class="home-actions"><a class="button primary" href="{_e(mental_href(node, root))}">Open in the Mental Map <span aria-hidden="true">↗</span></a>
+      <div class="home-actions">{lead_button}<a class="{map_class}" href="{_e(mental_href(node, root))}">Open in the Mental Map <span aria-hidden="true">↗</span></a>
       <a class="text-link" href="{_e(root + ATLAS)}">See the full site atlas →</a>{coin_badge}</div>
       <ol class="atlas-children" aria-label="{_e("Inside " + node.title)}">{listing}</ol></div>
-      <div class="map-column">{hex_map(node, mental, node.title + " · six paths")}</div></section>{gem_html}{features(node, available)}'''
+      <div class="map-column">{hex_map(node, mental, node.title + " · six paths")}</div></section>{wb_banner}{gem_html}{features(node, available)}'''
 
 
-def branch_body(node: Node, mental: dict[str, str], available, gemini_mappings: tuple[dict, ...] | list[dict] = ()) -> str:
-    return f'<main id="main-content" class="atlas-page tone-{tone(node)}">{branch_stage(node, mental, available, gemini_mappings)}{_siblings(node)}</main>'
+def branch_body(
+    node: Node,
+    mental: dict[str, str],
+    available,
+    gemini_mappings: tuple[dict, ...] | list[dict] = (),
+    workbench: dict | None = None,
+) -> str:
+    return f'<main id="main-content" class="atlas-page tone-{tone(node)}">{branch_stage(node, mental, available, gemini_mappings, workbench)}{_siblings(node)}</main>'
 
 
-def leaf_body(node: Node, available, content: str = "", lede: str = "", gemini_mappings: tuple[dict, ...] | list[dict] = ()) -> str:
+def leaf_body(
+    node: Node,
+    available,
+    content: str = "",
+    lede: str = "",
+    gemini_mappings: tuple[dict, ...] | list[dict] = (),
+    workbench: dict | None = None,
+) -> str:
     """An outlined destination: ready for its first study, linked to related work.
 
     content (trusted markup) fills a destination that already has entries; lede replaces
@@ -427,6 +476,7 @@ def leaf_body(node: Node, available, content: str = "", lede: str = "", gemini_m
     root = prefix(node)
     chain = lineage(node)
     lede = lede or f"An outlined destination in {chain[2].title}. Its first study is being prepared; the related notes below are already open."
+    theory_app_html = atlas_theory_app_cards_html(node.path, workbench, root)
     gem_html = atlas_gemini_cards_html(node.path, list(gemini_mappings), root)
     return f'''<main id="main-content" class="atlas-page atlas-leaf tone-{tone(node)}">{crumbs(node)}
     <header class="leaf-hero"><div class="leaf-icon is-playing">{icon_svg(node.key)}</div><div>
@@ -436,7 +486,7 @@ def leaf_body(node: Node, available, content: str = "", lede: str = "", gemini_m
       <div class="home-actions"><a class="button primary" href="{_e(root + chain[2].url)}">Back to {_e(chain[2].title)}</a>
       <a class="button ghost" href="{_e(mental_href(node, root))}">Related Mental Map notes <span aria-hidden="true">↗</span></a>
       <a class="text-link" href="{_e(root + ATLAS)}">Site atlas →</a></div></div></header>
-    {content}{gem_html}{features(node, available)}{_siblings(node)}</main>'''
+    {content}{theory_app_html}{gem_html}{features(node, available)}{_siblings(node)}</main>'''
 
 
 def premade_body(node: Node, name: str, eyebrow: str, text: str, plan: tuple[str, ...], lead: str) -> str:

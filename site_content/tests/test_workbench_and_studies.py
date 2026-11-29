@@ -437,6 +437,56 @@ class OverallPerformanceSmashAndGeminiTests(unittest.TestCase):
         self.assertFalse(cards_soup.select_one("section").has_attr("hidden"))
         self.assertTrue(cards_soup.select(".gemini-mapped-card"))
 
+    def test_whiteboard_themes_and_multisection_theory_bidirectional_links(self):
+        from site_content.theory_map import (
+            atlas_theory_app_cards_html,
+            atlas_whiteboard_banner_html,
+            suggest_multi_atlas_paths,
+        )
+
+        wb = load_workbench(ROOT)
+        self.assertGreaterEqual(len(wb["whiteboardThemes"]), 2)
+        tracks = {t["track"] for t in wb["whiteboardThemes"]}
+        self.assertEqual(tracks, {"S&E", "B&E"})
+
+        wb_soup = BeautifulSoup(workbench_body(wb, "../"), "html.parser")
+        # Theory and Application tables are distinct from Empirical Studies (no study-runner buttons inside them)
+        self.assertEqual(wb_soup.select("#workbench-theory-table [data-run-study-id]"), [])
+        self.assertEqual(wb_soup.select("#workbench-apps-table [data-run-study-id]"), [])
+        # Gemini mapper stayed intact and gained 1-click bridges into Theory and Application
+        self.assertTrue(wb_soup.select("[data-gemini-promote-theory]"))
+        self.assertTrue(wb_soup.select("[data-gemini-promote-app]"))
+        self.assertIsNotNone(wb_soup.select_one("#wb-theory-doc-url"))
+        self.assertIsNotNone(wb_soup.select_one("#wb-theory-secondary-paths"))
+        self.assertIsNotNone(wb_soup.select_one("#wb-whiteboard-themes"))
+
+        # Multi-section recommender maps Continuity Equation across Calculus/Continuum/Electromagnetism/Quantum
+        suggested = suggest_multi_atlas_paths(
+            "Boundaries, Surfaces & the Continuity Equation",
+            "Spatial and temporal control volume flux divergence",
+            r"\frac{d}{dt}\iiint_V \rho dV = -\iint_S \vec{J}\cdot d\vec{S}",
+            limit=5,
+        )
+        self.assertIn("Science-and-Engineering/Mathematics/Calculus-and-Vectors", suggested)
+        self.assertIn("Science-and-Engineering/Physics/Electromagnetism", suggested)
+
+        # Bidirectional hyperlinks between connected 3rd-layer subsections
+        calc_html = atlas_theory_app_cards_html(
+            "Science-and-Engineering/Mathematics/Calculus-and-Vectors", wb, "../../../"
+        )
+        em_html = atlas_theory_app_cards_html(
+            "Science-and-Engineering/Physics/Electromagnetism", wb, "../../../"
+        )
+        self.assertIn("Science-and-Engineering/Physics/Electromagnetism/index.html", calc_html)
+        self.assertIn("Career-and-Education/Educational-Favourites/Continuum-Mechanics/index.html", calc_html)
+        self.assertIn("Science-and-Engineering/Mathematics/Calculus-and-Vectors/index.html", em_html)
+
+        # Whiteboard banners render on S&E and B&E field pages
+        se_banner = atlas_whiteboard_banner_html("Science-and-Engineering", wb, "../")
+        be_banner = atlas_whiteboard_banner_html("Business-and-Economics", wb, "../")
+        self.assertIn("Boundaries, Surfaces &amp; the Continuity Equation", se_banner)
+        self.assertIn("AI Capabilities &amp; Economic Stability", be_banner)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from contextlib import closing
 import argparse
+from datetime import date
 import json
 from pathlib import Path
 import sqlite3
@@ -25,6 +26,7 @@ import wave
 from .atlas import NODES
 from .catalog import RAP_PAGES
 from .gemini_log import VALID_INTENTS, load_gemini_log
+from .theory_map import entry_atlas_paths, parse_atlas_path_list
 
 WORKBENCH_ROUTE = "Workbench/index.html"
 SEED_PATH = "records/workbench/workbench.json"
@@ -42,8 +44,10 @@ RAP_BUCKET_SLUGS = frozenset(slug for slug, _ in RAP_BUCKETS)
 STUDY_STATUSES = ("published", "in-progress", "queued")
 THEORY_CATEGORIES = (
     "General / Subsubsection Introduction",
+    "Conservation Law & Continuity Principle",
     "First-Principles Derivation",
     "Mathematical & Physical Framework",
+    "Economic & Strategic Equilibrium",
     "Historical & Conceptual Synthesis",
 )
 APPLICATION_DOMAINS = (
@@ -57,6 +61,7 @@ APPLICATION_DOMAINS = (
 TODO_PRIORITIES = ("high", "medium", "low")
 TODO_STATUSES = ("done", "in-progress", "planned")
 VOICE_CHANNELS = ("Journal", "Podcast", "Study Memo", "Freestyle")
+REABS_DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS study_queue (
@@ -82,7 +87,11 @@ CREATE TABLE IF NOT EXISTS theory_queue (
     category TEXT NOT NULL,
     title TEXT NOT NULL,
     atlas_path TEXT NOT NULL,
+    secondary_paths TEXT NOT NULL DEFAULT '',
+    governing_equation TEXT NOT NULL DEFAULT '',
     scope_prompt TEXT NOT NULL,
+    doc_url TEXT NOT NULL DEFAULT '',
+    gemini_id TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL CHECK (status IN ('published', 'in-progress', 'queued')),
     linkages TEXT NOT NULL DEFAULT '',
     notes TEXT NOT NULL DEFAULT ''
@@ -94,11 +103,29 @@ CREATE TABLE IF NOT EXISTS applications_queue (
     domain TEXT NOT NULL,
     title TEXT NOT NULL,
     atlas_path TEXT NOT NULL,
+    secondary_paths TEXT NOT NULL DEFAULT '',
+    theory_id TEXT NOT NULL DEFAULT '',
     system_design TEXT NOT NULL,
     societal_benefit TEXT NOT NULL,
+    doc_url TEXT NOT NULL DEFAULT '',
+    gemini_id TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL CHECK (status IN ('published', 'in-progress', 'queued')),
     linkages TEXT NOT NULL DEFAULT '',
     notes TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS whiteboard_themes (
+    id TEXT PRIMARY KEY,
+    month_label TEXT NOT NULL,
+    week_of TEXT NOT NULL,
+    track TEXT NOT NULL CHECK (track IN ('S&E', 'B&E')),
+    title TEXT NOT NULL,
+    subtitle TEXT NOT NULL DEFAULT '',
+    equation_latex TEXT NOT NULL DEFAULT '',
+    atlas_paths TEXT NOT NULL,
+    linked_ids TEXT NOT NULL DEFAULT '',
+    idea_notes TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL CHECK (status IN ('active', 'upcoming', 'completed'))
 );
 
 CREATE TABLE IF NOT EXISTS wishlist_todos (
@@ -163,7 +190,9 @@ CREATE TABLE IF NOT EXISTS reabs_reminders (
     reminders_enabled INTEGER NOT NULL DEFAULT 1,
     status TEXT NOT NULL CHECK (status IN ('active', 'completed', 'muted')),
     completed_on TEXT,
-    hours_spent REAL NOT NULL DEFAULT 0.0
+    hours_spent REAL NOT NULL DEFAULT 0.0,
+    start_on TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS gemini_mappings (
@@ -446,10 +475,38 @@ DEFAULT_SEED: dict[str, Any] = {
             "category": "Mathematical & Physical Framework",
             "title": "Clausius-Clapeyron Vapor Pressure, Brunt Infrared Continuum Emissivity & Bowen-Ratio Boundary-Layer Energy Partitioning",
             "atlasPath": "Science-and-Engineering/Chemistry/Physical-Chemistry",
+            "secondaryPaths": "Science-and-Engineering/Physics/Thermodynamics",
+            "governingEquation": r"\frac{de_s}{dT} = \frac{L_v e_s}{R_v T^2}, \qquad \beta = \frac{H}{LE}",
             "scopePrompt": "Derive why specific humidity q (g/kg) and Bowen ratio β = H/LE—rather than relative humidity RH—govern diurnal temperature range (DTR) and multi-day baroclinic Rossby-wave temperature swings via Clausius-Clapeyron latent enthalpy and 8–12 μm H2O continuum back-radiation.",
             "status": "published",
             "linkages": "ST-11-00,AP-04,Science-and-Engineering/Physics/Thermodynamics",
             "notes": "Extrapolated from ST-11-00 (Temperature Patterns) into Physical Chemistry & Mental Map § 1.3.1.",
+        },
+        {
+            "id": "TH-05",
+            "createdOn": "2026-11-22",
+            "category": "Conservation Law & Continuity Principle",
+            "title": "Boundaries, Surfaces & the Continuity Equation (Spatial and Temporal Conservation)",
+            "atlasPath": "Science-and-Engineering/Mathematics/Calculus-and-Vectors",
+            "secondaryPaths": "Career-and-Education/Educational-Favourites/Continuum-Mechanics,Science-and-Engineering/Physics/Electromagnetism,Science-and-Engineering/Physics/Quantum-Mechanics,Science-and-Engineering/Physics/Thermodynamics",
+            "governingEquation": r"\frac{d}{dt} \iiint_{V} \rho \, dV = -\oiint_{S} \vec{J} \cdot d\vec{S} \iff \frac{\partial \rho}{\partial t} + \nabla \cdot \vec{J} = 0",
+            "scopePrompt": "Unify spatial boundaries (closed control surfaces S bounding volume V) and temporal boundaries (initial-to-final state horizons) through the integral and differential Continuity Equation: mass & momentum flux in Continuum Mechanics, charge conservation in Electromagnetism, probability current in Quantum Mechanics, and heat/species transport in Thermodynamics.",
+            "status": "in-progress",
+            "linkages": "WB-01",
+            "notes": "November 2026 Whiteboard Theme (S&E · Week of Nov 23, 2026) — cross-links 5 3rd-layer subsections.",
+        },
+        {
+            "id": "TH-06",
+            "createdOn": "2026-11-22",
+            "category": "Economic & Strategic Equilibrium",
+            "title": "AI Capability Frontiers, Task Substitution & Macroeconomic Stability",
+            "atlasPath": "Business-and-Economics/Emerging-Industries/Artificial-Intelligence",
+            "secondaryPaths": "Business-and-Economics/Macroeconomics/Business-Cycles,Business-and-Economics/Macroeconomics/Economic-Growth,Business-and-Economics/Macroeconomics/Monetary-Policy,Business-and-Economics/Macroeconomics/Fiscal-Policy",
+            "governingEquation": r"\Delta Y_t = A_t F(K_t, L_{\text{comp},t} + \sigma_{\text{AI}} C_{\text{AI},t}), \qquad \text{Stability} \propto \frac{\text{Wage Reallocation Rate}}{\text{Task Displacement Velocity}}",
+            "scopePrompt": "Separate empirical labor datasets from core macroeconomic theory: model when rapid AI capability scaling acts as a stabilizing productivity dividend vs. a destabilizing aggregate-demand and occupational-transition shock across Business Cycles, Economic Growth, Monetary Policy, and Fiscal Policy.",
+            "status": "in-progress",
+            "linkages": "WB-02,ST-01-00,ST-08-00,ST-09-00",
+            "notes": "November 2026 Whiteboard Theme (B&E · Week of Nov 23, 2026) — cross-links 5 3rd-layer subsections.",
         },
     ],
     "applicationsQueue": [
@@ -720,6 +777,34 @@ DEFAULT_SEED: dict[str, Any] = {
             "hoursSpent": 0.0,
         },
     ],
+    "whiteboardThemes": [
+        {
+            "id": "WB-01",
+            "monthLabel": "November 2026",
+            "weekOf": "2026-11-23",
+            "track": "S&E",
+            "title": "Boundaries, Surfaces & the Continuity Equation",
+            "subtitle": "Spatial AND Temporal",
+            "equationLatex": r"\frac{d}{dt} \iiint_{V} \rho \, dV = -\oiint_{S} \vec{J} \cdot d\vec{S}",
+            "atlasPaths": "Science-and-Engineering/Mathematics/Calculus-and-Vectors,Career-and-Education/Educational-Favourites/Continuum-Mechanics,Science-and-Engineering/Physics/Electromagnetism,Science-and-Engineering/Physics/Quantum-Mechanics,Science-and-Engineering/Physics/Thermodynamics",
+            "linkedIds": "TH-05",
+            "ideaNotes": "Explore how spatial boundaries (closed surfaces S enclosing control volume V) and temporal boundaries (rate of accumulation vs. initial/final horizons) turn a single integral balance into the backbone of Vector Calculus, Continuum Mechanics, Electromagnetism, Quantum probability current, and Thermodynamic flux.",
+            "status": "active",
+        },
+        {
+            "id": "WB-02",
+            "monthLabel": "November 2026",
+            "weekOf": "2026-11-23",
+            "track": "B&E",
+            "title": "AI Capabilities & Economic Stability",
+            "subtitle": "Capability Scaling vs. Macro Equilibrium",
+            "equationLatex": "",
+            "atlasPaths": "Business-and-Economics/Emerging-Industries/Artificial-Intelligence,Business-and-Economics/Macroeconomics/Business-Cycles,Business-and-Economics/Macroeconomics/Economic-Growth,Business-and-Economics/Macroeconomics/Monetary-Policy,Business-and-Economics/Macroeconomics/Fiscal-Policy",
+            "linkedIds": "TH-06,ST-01-00,ST-08-00",
+            "ideaNotes": "Connect Gemini chats and theoretical mechanisms on frontier AI capability curves to macroeconomic stability: when task substitution outpaces labor reabsorption, how wage share, deflationary compute shocks, fiscal stabilizers, and monetary policy respond.",
+            "status": "active",
+        },
+    ],
 }
 
 
@@ -774,14 +859,56 @@ def validate_workbench(data: dict[str, Any]) -> dict[str, Any]:
         }
         for row in data.get("studyQueue", [])
     ]
-    theory = [
-        {"linkages": "", **row, "atlasPath": _migrate_atlas_path(row.get("atlasPath", ""))}
-        for row in data.get("theoryQueue", DEFAULT_SEED["theoryQueue"])
-    ]
-    applications = [
-        {"linkages": "", **row, "atlasPath": _migrate_atlas_path(row.get("atlasPath", ""))}
-        for row in data.get("applicationsQueue", DEFAULT_SEED["applicationsQueue"])
-    ]
+    theory = []
+    for row in data.get("theoryQueue", DEFAULT_SEED["theoryQueue"]):
+        primary_t = _migrate_atlas_path(row.get("atlasPath", ""))
+        sec_list = [_migrate_atlas_path(p) for p in parse_atlas_path_list(row.get("secondaryPaths", ""))]
+        sec_clean = [p for p in sec_list if p in NODES and p != primary_t]
+        item_t = {
+            "secondaryPaths": "",
+            "governingEquation": "",
+            "docUrl": "",
+            "geminiId": "",
+            "linkages": "",
+            **row,
+            "atlasPath": primary_t,
+        }
+        item_t["secondaryPaths"] = ",".join(sec_clean)
+        item_t["atlasPaths"] = entry_atlas_paths(item_t)
+        theory.append(item_t)
+
+    applications = []
+    for row in data.get("applicationsQueue", DEFAULT_SEED["applicationsQueue"]):
+        primary_a = _migrate_atlas_path(row.get("atlasPath", ""))
+        sec_list_a = [_migrate_atlas_path(p) for p in parse_atlas_path_list(row.get("secondaryPaths", ""))]
+        sec_clean_a = [p for p in sec_list_a if p in NODES and p != primary_a]
+        item_a = {
+            "secondaryPaths": "",
+            "theoryId": "",
+            "docUrl": "",
+            "geminiId": "",
+            "linkages": "",
+            **row,
+            "atlasPath": primary_a,
+        }
+        item_a["secondaryPaths"] = ",".join(sec_clean_a)
+        item_a["atlasPaths"] = entry_atlas_paths(item_a)
+        applications.append(item_a)
+
+    whiteboard_themes = []
+    for row in data.get("whiteboardThemes", DEFAULT_SEED["whiteboardThemes"]):
+        wb_paths = [_migrate_atlas_path(p) for p in parse_atlas_path_list(row.get("atlasPaths", ""))]
+        wb_valid = [p for p in wb_paths if p in NODES]
+        whiteboard_themes.append({
+            "subtitle": "",
+            "equationLatex": "",
+            "linkedIds": "",
+            "ideaNotes": "",
+            "status": "active",
+            **row,
+            "atlasPaths": ",".join(wb_valid),
+            "atlasPathList": wb_valid,
+        })
     traffic = data.get("siteTraffic", DEFAULT_SEED["siteTraffic"])
     todos = [
         {"linkages": "", **row, "atlasPath": _migrate_atlas_path(row.get("atlasPath", ""))}
@@ -792,7 +919,8 @@ def validate_workbench(data: dict[str, Any]) -> dict[str, Any]:
         {**row, "atlasPath": _migrate_atlas_path(row.get("atlasPath", ""))}
         for row in data.get("voiceNotes", [])
     ]
-    reabs = data.get("reabsReminders", DEFAULT_SEED["reabsReminders"])
+    # startOn (first day a reminder may fire) and updatedAt (last edit, UTC) are optional.
+    reabs = [{"startOn": "", "updatedAt": "", **row} for row in data.get("reabsReminders", DEFAULT_SEED["reabsReminders"])]
     gemini_mappings = []
     for row in data.get("geminiMappings", []):
         tk = row.get("takeaways", [])
@@ -858,12 +986,29 @@ def validate_workbench(data: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(f"REABS {row['id']} has invalid urgency {row['urgency']!r}")
         if row["status"] not in ("active", "completed", "muted"):
             raise ValueError(f"REABS {row['id']} has invalid status {row['status']!r}")
+        # The cloud scheduler skips a reminder it cannot read, so a typo here must stop the build.
+        days = [d.strip() for d in str(row["daysOfWeek"]).split(",") if d.strip()]
+        if not days or any(d not in REABS_DAYS for d in days):
+            raise ValueError(f"REABS {row['id']} has unreadable daysOfWeek {row['daysOfWeek']!r}")
+        clock = str(row["timeOfDay"])
+        if len(clock) != 5 or clock[2] != ":" or not (clock[:2] + clock[3:]).isdigit() or clock[:2] > "23" or clock[3:] > "59":
+            raise ValueError(f"REABS {row['id']} has unreadable timeOfDay {row['timeOfDay']!r}; use HH:MM")
+        if row["startOn"]:
+            date.fromisoformat(row["startOn"])
     for row in gemini_mappings:
         check_id(row["id"])
         if row["atlasPath"] not in NODES:
             raise ValueError(f"Gemini mapping {row['id']} references unknown atlas node {row['atlasPath']!r}")
         if row["intent"] not in VALID_INTENTS:
             raise ValueError(f"Gemini mapping {row['id']} has invalid intent {row['intent']!r}")
+    for row in whiteboard_themes:
+        check_id(row["id"])
+        if row["track"] not in ("S&E", "B&E"):
+            raise ValueError(f"Whiteboard theme {row['id']} has invalid track {row['track']!r}")
+        if row["status"] not in ("active", "upcoming", "completed"):
+            raise ValueError(f"Whiteboard theme {row['id']} has invalid status {row['status']!r}")
+        if not row["atlasPathList"]:
+            raise ValueError(f"Whiteboard theme {row['id']} needs at least one valid Atlas path")
 
     summary = {
         "studies": len(studies),
@@ -889,6 +1034,8 @@ def validate_workbench(data: dict[str, Any]) -> dict[str, Any]:
         "reabsHoursTotal": round(sum(float(r.get("hoursSpent", 0.0)) for r in reabs), 2),
         "geminiMappings": len(gemini_mappings),
         "geminiDestinations": len({m["atlasPath"] for m in gemini_mappings}),
+        "whiteboardThemes": len(whiteboard_themes),
+        "theoryDestinations": len({p for t in theory for p in t.get("atlasPaths", [])}),
     }
     return {
         "schemaVersion": data.get("schemaVersion", 1),
@@ -901,6 +1048,7 @@ def validate_workbench(data: dict[str, Any]) -> dict[str, Any]:
         "studyQueue": studies,
         "theoryQueue": theory,
         "applicationsQueue": applications,
+        "whiteboardThemes": whiteboard_themes,
         "siteTraffic": traffic,
         "wishlistTodos": todos,
         "rapLyrics": lyrics,
@@ -916,7 +1064,18 @@ def sync_sqlite(db_path: Path, data: dict[str, Any]) -> None:
     """Materialize the validated workbench tables into a relational SQLite database."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(db_path)) as conn:
-        for tbl in ("study_queue", "theory_queue", "applications_queue", "wishlist_todos", "rap_lyrics", "voice_notes", "site_traffic", "reabs_reminders", "gemini_mappings"):
+        for tbl in (
+            "study_queue",
+            "theory_queue",
+            "applications_queue",
+            "whiteboard_themes",
+            "wishlist_todos",
+            "rap_lyrics",
+            "voice_notes",
+            "site_traffic",
+            "reabs_reminders",
+            "gemini_mappings",
+        ):
             conn.execute(f"DROP TABLE IF EXISTS {tbl}")
         conn.executescript(SCHEMA_SQL)
         conn.executemany(
@@ -925,14 +1084,19 @@ def sync_sqlite(db_path: Path, data: dict[str, Any]) -> None:
             data["studyQueue"],
         )
         conn.executemany(
-            "INSERT INTO theory_queue (id, created_on, category, title, atlas_path, scope_prompt, status, linkages, notes) "
-            "VALUES (:id, :createdOn, :category, :title, :atlasPath, :scopePrompt, :status, :linkages, :notes)",
+            "INSERT INTO theory_queue (id, created_on, category, title, atlas_path, secondary_paths, governing_equation, scope_prompt, doc_url, gemini_id, status, linkages, notes) "
+            "VALUES (:id, :createdOn, :category, :title, :atlasPath, :secondaryPaths, :governingEquation, :scopePrompt, :docUrl, :geminiId, :status, :linkages, :notes)",
             data["theoryQueue"],
         )
         conn.executemany(
-            "INSERT INTO applications_queue (id, created_on, domain, title, atlas_path, system_design, societal_benefit, status, linkages, notes) "
-            "VALUES (:id, :createdOn, :domain, :title, :atlasPath, :systemDesign, :societalBenefit, :status, :linkages, :notes)",
+            "INSERT INTO applications_queue (id, created_on, domain, title, atlas_path, secondary_paths, theory_id, system_design, societal_benefit, doc_url, gemini_id, status, linkages, notes) "
+            "VALUES (:id, :createdOn, :domain, :title, :atlasPath, :secondaryPaths, :theoryId, :systemDesign, :societalBenefit, :docUrl, :geminiId, :status, :linkages, :notes)",
             data["applicationsQueue"],
+        )
+        conn.executemany(
+            "INSERT INTO whiteboard_themes (id, month_label, week_of, track, title, subtitle, equation_latex, atlas_paths, linked_ids, idea_notes, status) "
+            "VALUES (:id, :monthLabel, :weekOf, :track, :title, :subtitle, :equationLatex, :atlasPaths, :linkedIds, :ideaNotes, :status)",
+            data["whiteboardThemes"],
         )
         conn.executemany(
             "INSERT INTO wishlist_todos (id, created_on, title, category, priority, atlas_path, status, linkages, notes) "
@@ -956,9 +1120,9 @@ def sync_sqlite(db_path: Path, data: dict[str, Any]) -> None:
         )
         conn.executemany(
             "INSERT INTO reabs_reminders (id, created_on, title, urgency, schedule_text, days_of_week, time_of_day, "
-            "phone_number, phone_source, reasoning, default_email, extra_emails, sms_enabled, reminders_enabled, status, completed_on, hours_spent) "
+            "phone_number, phone_source, reasoning, default_email, extra_emails, sms_enabled, reminders_enabled, status, completed_on, hours_spent, start_on, updated_at) "
             "VALUES (:id, :createdOn, :title, :urgency, :scheduleText, :daysOfWeek, :timeOfDay, "
-            ":phoneNumber, :phoneSource, :reasoning, :defaultEmail, :extraEmails, :smsEnabled, :remindersEnabled, :status, :completedOn, :hoursSpent)",
+            ":phoneNumber, :phoneSource, :reasoning, :defaultEmail, :extraEmails, :smsEnabled, :remindersEnabled, :status, :completedOn, :hoursSpent, :startOn, :updatedAt)",
             data["reabsReminders"],
         )
         conn.executemany(

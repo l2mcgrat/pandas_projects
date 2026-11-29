@@ -2,3 +2,9 @@
 LiamMs_PandasProjects/Gaming-and-Performance-Log/Athletics/Running/Interval_Track_1.png
 # Unredacted tempo route screenshot (start pin, street names); no public copy yet.
 LiamMs_PandasProjects/Gaming-and-Performance-Log/Athletics/Running/Tempo1.png
+# Raw bank exports, credit reports and pay details are never committed. site_content/finances.py
+# turns them into records/finances/finance_summary.json, the only finance file the site reads.
+records/finances/private/
+# Vault key material, the generated passphrase and the decrypted SQLite copy stay on this computer.
+# Everything else under records/vault/ is ciphertext or public keys. See site_content/vault.py.
+records/vault/private/

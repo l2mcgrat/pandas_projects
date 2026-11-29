@@ -1,0 +1,68 @@
+name: Hourly reminders and vault records
+
+# Hourly, two independent jobs in one run:
+# 1. REABS: record phone replies (Done / Mute) in workbench.json, then queue every reminder due
+#    in the next three hours on ntfy with its exact delivery time. See site_content/reabs_notify.py.
+# 2. Vault: append the encrypted, signed records the time tracker and connections web posted to
+#    ntfy to records/vault/events.jsonl. The job holds only the public signing key, so it can
+#    check where a record came from and cannot read it. See site_content/vault_ingest.py.
+# A late or skipped run is covered by the following ones; nothing is sent or stored twice.
+
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'records/workbench/workbench.json'
+      - 'records/vault/keyring.json'
+      - 'site_content/reabs_notify.py'
+      - 'site_content/vault_ingest.py'
+      - '.github/workflows/reabs-dispatch.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: reabs-dispatch
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out only the two scripts and their data
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            records/workbench
+            records/vault/keyring.json
+            records/vault/events.jsonl
+            site_content/__init__.py
+            site_content/reabs_notify.py
+            site_content/vault_ingest.py
+          sparse-checkout-cone-mode: false
+
+      # Email copies need an ntfy.sh access token: ntfy.sh refuses email from anonymous senders.
+      # Without the secret the step still sends every phone push and logs that email is off.
+      - name: Record phone replies and queue due reminders
+        env:
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+        run: python3 -B -m site_content.reabs_notify
+
+      - name: Store new vault records
+        if: ${{ !cancelled() }}
+        run: python3 -B -m site_content.vault_ingest
+
+      - name: Commit what changed
+        if: ${{ !cancelled() }}
+        run: |
+          git add records/workbench/workbench.json records/vault/events.jsonl
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Hourly: record phone replies and vault records [skip ci]"
+            git push origin main || (git pull --rebase origin main && git push origin main)
+          fi

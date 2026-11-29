@@ -6,9 +6,6 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '0 6 * * *'
-    - cron: '0 12 * * 1,4'
-    - cron: '0 18 * * 1,3,4'
-    - cron: '0 19 * * 1-5'
 
 jobs:
   build-and-publish:
@@ -31,10 +28,6 @@ jobs:
       - name: Sync linked Google Docs (0-token deterministic repair)
         run: |
           python -B -m site_content.log_sync || true
-
-      - name: Dispatch due REABS scheduled email & text reminders
-        run: |
-          python -B -m site_content.reabs_notify || true
 
       - name: Build portfolio site
         run: |

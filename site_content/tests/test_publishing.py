@@ -61,6 +61,7 @@ NEW_PAGES = {
     "Sports-and-Entertainment/Gaming/Smash-Bros/Next-Smash-Mains/index.html",
     "Sports-and-Entertainment/Gaming/Smash-Bros/1v1-History/index.html",
     "Overall-Performance/Coin-Flip/index.html",
+    "Overall-Performance/Time-Tracker/index.html",
     *(f"Overall-Performance/Athletics/{name}/Overview/index.html" for name in ("Running", "Swimming", "Weightlifting")),
     *(node.url for node in atlas.NODES.values() if node.depth),
 }
@@ -442,7 +443,7 @@ class IntegrationTests(unittest.TestCase):
         cls.paper = BeautifulSoup((cls.site / "Mental-Map/index.html").read_bytes().decode("utf-8"), "html.parser")
 
     def test_every_atlas_page_and_all_local_links_fragments_assets(self):
-        self.assertEqual(len(NEW_PAGES), 5 + 258 + 2 + 27)
+        self.assertEqual(len(NEW_PAGES), 5 + 258 + 2 + 28)
         self.assertEqual(set(self.manifest["pages"]), NEW_PAGES)
         self.assertEqual(self.manifest["atlasNodes"], 259)
         cache = {}

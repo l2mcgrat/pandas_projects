@@ -9,6 +9,9 @@ Quantum_Mechanics.tex text eol=lf
 notebook_sources/additions/*.tex text eol=lf
 notebook_sources/editorial.tex text eol=lf
 notebook_sources/sports/*.tex -text
+# The cached PDFs for these record a hash of the source bytes, so every checkout must get the same bytes.
+notebook_sources/guides/*.tex -text
+notebook_sources/studies/*.tex -text
 notebook_sources/work-report/*.tex -text
 notebook_sources/work-report/*.json text eol=lf
 # Original report fingerprints and compiled-artifact hashes must survive checkout.

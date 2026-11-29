@@ -16,16 +16,26 @@ from .athletics import athletics_rows, load_athletics
 from .athletics_views import running_body, swimming_body, weightlifting_body
 from .atlas import ANCHORS, NODES, ROOT, walk
 from .atlas_tree import atlas_schema_script, atlas_tree_body
-from .atlas_views import (AI_COST_PAPER, AI_COST_STUDY, AI_COST_TAB, ALBERTA_PAPER, ALBERTA_STUDY, ALGORITHMS, ATLAS, CHANGE_LOG, COIN_FLIP, COMPLETION, CONTROL, DASHBOARD, DATABASE_LEAVES, DIET,
-                          FEELINGS, GAS_PAPER, GAS_STUDY, GAS_TAB, GEN_TAX_PAPER, GEN_TAX_STUDY, GEN_TAX_TAB, GUIDE, HOSTED, LEETCODE, LEETCODE_LEAVES, MACRO_PAPER, MACRO_STUDY, NBA, PITCH,
-                          PREDICTIONS, QUANTUM, RAP_LEAVES, REMINDERS, REPORT, RULES, RUNNING, SLEEP, SMASH_1V1, SMASH_HUB, SMASH_NEW_MAINS, SMASH_NEXT_MAINS, SODIUM_PAPER, SODIUM_STUDY, SODIUM_TAB, SWIMMING, TRAFFIC, UFC, UPCOMING, UPDATES, VOCABULARY,
+from .atlas_views import (AI_COST_PAPER, AI_COST_STUDY, AI_COST_TAB, ALBERTA_PAPER, ALBERTA_STUDY, ALGORITHMS, ATLAS, CHANGE_LOG, COIN_FLIP, COMPLETION, CONNECTIONS, CONTROL, DASHBOARD, DATABASE_LEAVES, DEEP_WORK, DIET,
+                          FEELINGS, FINANCE_LEAVES, GAS_PAPER, GAS_STUDY, GAS_TAB, GEN_TAX_PAPER, GEN_TAX_STUDY, GEN_TAX_TAB, GUIDE, HABITS, HOSTED, LEETCODE, LEETCODE_LEAVES, MACRO_PAPER, MACRO_STUDY, NBA, PITCH,
+                          PREDICTIONS, QUANTUM, RAP_LEAVES, REMINDERS, REPORT, RULES, RUNNING, SLEEP, SMASH_1V1, SMASH_HUB, SMASH_NEW_MAINS, SMASH_NEXT_MAINS, SODIUM_PAPER, SODIUM_STUDY, SODIUM_TAB, STEAM, SWIMMING, TIME_LEDGER, TIME_TRACKER, TRAFFIC, UFC, UPCOMING, UPDATES, VOCABULARY,
                           WEIGHTLIFTING, WORKBENCH, branch_body, branch_stage, home_hero, leaf_body, prefix, premade_body, strip)
 from .basketball import export_rows, load_basketball
 from .career import career_body, resume_body
 from .catalog import leetcode_catalog, rap_catalog
 from .catalog_views import leetcode_content, rap_content
 from .coin_flip import COIN_FLIP_SOURCE, coin_flip_body, coin_flip_rows, load_coin_flip
+from .finance_views import FINANCE_PAGES
+from .gaming import load_steam_sessions, steam_body, steam_rows
+from .habits import habit_rows, habits_body, load_habits
 from .gemini_log import GEMINI_LOG_SOURCE, atlas_gemini_cards_html
+from .time_ledger import load_time_ledger, rap_commit_log, time_rows
+from .time_views import time_ledger_body
+from .vault import KEYRING as VAULT_KEYRING, SEALED as VAULT_SEALED, sealed_names
+from .vault_pages import connections_body, deep_work_body, time_tracker_body
+from .vault_views import VAULT_SCRIPTS, VAULT_STYLES, locked_slot
+from .work_time import SEALED_NAME as WORK_SEALED
+from .theory_map import atlas_theory_app_cards_html, node_has_theory_equation
 from .health import health_rows, load_health
 from .health_views import diet_body, sleep_body
 from .performance_views import load_human_performance, overall_performance_body, performance_rows
@@ -211,10 +221,21 @@ def home_html() -> str:
     return shell("Ideas, connected", body, styles=("assets/creators.css",), scripts=("assets/creators.js", "assets/workbench.js"))
 
 
-def atlas_page(node, mental: dict[str, str], available, gemini_mappings: tuple[dict, ...] | list[dict] = ()) -> str:
+def atlas_page(
+    node,
+    mental: dict[str, str],
+    available,
+    gemini_mappings: tuple[dict, ...] | list[dict] = (),
+    workbench: dict | None = None,
+) -> str:
     """A field or topic hexagon page, or an outlined destination page."""
-    body = leaf_body(node, available, gemini_mappings=gemini_mappings) if not node.children else branch_body(node, mental, available, gemini_mappings)
-    return shell(node.title, body, node.depth)
+    body = (
+        leaf_body(node, available, gemini_mappings=gemini_mappings, workbench=workbench)
+        if not node.children
+        else branch_body(node, mental, available, gemini_mappings, workbench=workbench)
+    )
+    needs_math = node.path in ("Science-and-Engineering", "Business-and-Economics") or node_has_theory_equation(node.path, workbench)
+    return shell(node.title, body, node.depth, math=needs_math)
 
 
 def about_html() -> str:
@@ -546,7 +567,34 @@ def publish_portfolio(root: Path, site: Path, music: dict | None = None, code: d
     write(assets / 'data' / 'workbench-gemini-mappings.csv', csv_text(gemini_mapping_rows(workbench)))
     if (root / GEMINI_LOG_SOURCE).is_file():
         write(site / 'Workbench/Gemini_Interests_Log.txt', (root / GEMINI_LOG_SOURCE).read_text(encoding='utf-8-sig'))
-    human_perf = load_human_performance(root, athletics, health, coin_flip, workbench)
+    # Vault: the site gets the keyring and ciphertext only. Finance figures written in the open
+    # before the vault existed are removed from the output folder.
+    sealed = sealed_names(root)
+    if (root / VAULT_KEYRING).is_file():
+        write(assets / 'vault' / 'keyring.json', (root / VAULT_KEYRING).read_text(encoding='utf-8'))
+    for file_name in sealed.values():
+        write(assets / 'vault' / file_name, (root / VAULT_SEALED / file_name).read_text(encoding='utf-8'))
+    for stale in ('finance-summary.json', 'finance-cash-flow.csv', 'finance-card-months.csv', 'finance-debt-history.csv'):
+        (assets / 'data' / stale).unlink(missing_ok=True)
+    finance_locked = all(f'finance/{path.rsplit("/", 1)[1]}' in sealed for path in FINANCE_LEAVES)
+    steam = load_steam_sessions(root)
+    for name, rows in steam_rows(steam).items():
+        write(assets / 'data' / f'{name}.csv', csv_text(rows))
+    time_ledger = load_time_ledger(athletics, health, workbench,
+                                   load_analysis(root, 'rap-commits', rap_commit_log, root.parent / 'music_work'), steam)
+    write(assets / 'data' / 'time-ledger.json', safe_json(time_ledger))
+    for name, rows in time_rows(time_ledger).items():
+        write(assets / 'data' / f'{name}.csv', csv_text(rows))
+    habits = load_habits(time_ledger, health)
+    write(assets / 'data' / 'habits.json', safe_json(habits))
+    for name, rows in habit_rows(habits).items():
+        write(assets / 'data' / f'{name}.csv', csv_text(rows))
+    work_sealed = WORK_SEALED in sealed
+    live_extra = [HABITS.removesuffix('/index.html'), CONNECTIONS.removesuffix('/index.html')]
+    if work_sealed:
+        live_extra.append(DEEP_WORK.removesuffix('/index.html'))
+    human_perf = load_human_performance(root, athletics, health, coin_flip, workbench, time_ledger,
+                                        finance_locked=finance_locked, live_extra=tuple(live_extra))
     write(assets / 'data' / 'overall-performance.json', safe_json(human_perf))
     for name, rows in performance_rows(human_perf).items():
         write(assets / 'data' / f'{name}.csv', csv_text(rows))
@@ -600,7 +648,7 @@ def publish_portfolio(root: Path, site: Path, music: dict | None = None, code: d
                                                scripts=('assets/request-change.js',)),
         ATLAS: shell('Site atlas', atlas_tree_body(), 1, 'assets/data/atlas-schema.js',
                      styles=('assets/atlas-tree.css',), scripts=('assets/atlas-tree.js',)),
-        WORKBENCH: shell('Notebook Workbench', workbench_body(workbench, '../'), 1,
+        WORKBENCH: shell('Notebook Workbench', workbench_body(workbench, '../'), 1, math=True,
                          styles=('assets/sports.css', 'assets/athletics.css', 'assets/workbench.css'),
                          scripts=('assets/workbench.js',)),
         UPDATES: shell('Google Docs & Site Integration Hub', updates_dashboard_body(root, athletics, health, '../'), 1,
@@ -617,23 +665,35 @@ def publish_portfolio(root: Path, site: Path, music: dict | None = None, code: d
                          scripts=('assets/workbench.js',)),
     }
     gem_mappings = workbench.get('geminiMappings', [])
-    pages.update({node.url: atlas_page(node, mental, available, gem_mappings) for node in walk(ROOT) if node.depth})
+    pages.update({node.url: atlas_page(node, mental, available, gem_mappings, workbench) for node in walk(ROOT) if node.depth})
     pages['Overall-Performance/index.html'] = shell(
         'Overall Performance',
         overall_performance_body(human_perf, mental),
         1,
-        styles=('assets/sports.css', 'assets/athletics.css', 'assets/workbench.css'),
+        styles=('assets/sports.css', 'assets/athletics.css', 'assets/workbench.css') + VAULT_STYLES,
+        scripts=VAULT_SCRIPTS,
     )
     for path in LEETCODE_LEAVES + RAP_LEAVES:
         node = NODES[path]
         render, catalog = (leetcode_content, leetcode) if path in LEETCODE_LEAVES else (rap_content, rap)
         lede, content = render(path.rsplit('/', 1)[1], catalog, prefix(node))
-        pages[node.url] = shell(node.title, leaf_body(node, available, content, lede, gem_mappings), node.depth, styles=('assets/catalog.css',))
+        pages[node.url] = shell(
+            node.title,
+            leaf_body(node, available, content, lede, gem_mappings, workbench),
+            node.depth,
+            math=node_has_theory_equation(node.path, workbench),
+            styles=('assets/catalog.css',),
+        )
     for path in DATABASE_LEAVES:
         node = NODES[path]
         lede, content = database_leaf_content(path.rsplit('/', 1)[1], workbench, prefix(node))
-        pages[node.url] = shell(node.title, leaf_body(node, available, content, lede, gem_mappings), node.depth,
-                                styles=('assets/catalog.css',))
+        pages[node.url] = shell(
+            node.title,
+            leaf_body(node, available, content, lede, gem_mappings, workbench),
+            node.depth,
+            math=node_has_theory_equation(node.path, workbench),
+            styles=('assets/catalog.css',),
+        )
     series = NODES['Sports-and-Entertainment/Series-Hub']
     smash_extras_present = (site / 'Smash/Rank-Atlas/index.html').is_file()
     hosted = {
@@ -697,6 +757,26 @@ def publish_portfolio(root: Path, site: Path, music: dict | None = None, code: d
                           styles=('assets/sports.css', 'assets/athletics.css', 'assets/health.css'))
     hosted[DIET] = shell('Diet & calorie tracking', diet_body(health['diet'], athletics, _lead(DIET)), 3,
                          styles=('assets/sports.css', 'assets/athletics.css', 'assets/health.css'))
+    if finance_locked:
+        for leaf_path in FINANCE_LEAVES:
+            leaf_slug = leaf_path.rsplit('/', 1)[1]
+            page_title = FINANCE_PAGES[leaf_slug][0]
+            route = f'{leaf_path}/index.html'
+            locked = locked_slot(f'finance/{leaf_slug}', 3, f'{NODES[leaf_path].title} is locked',
+                                 'Finances are encrypted on this site and open only with the owner\'s vault passphrase.', level=1)
+            hosted[route] = shell(page_title,
+                                  f'<main id="main-content" class="collection-page sports-page athletics-page finance-page">{_lead(route)}{locked}</main>',
+                                  3, styles=('assets/sports.css', 'assets/athletics.css') + VAULT_STYLES, scripts=VAULT_SCRIPTS)
+    hosted[TIME_LEDGER] = shell('Time allocation ledger', time_ledger_body(time_ledger, _lead(TIME_LEDGER)), 3,
+                                styles=('assets/sports.css', 'assets/athletics.css'))
+    board = ('assets/sports.css', 'assets/athletics.css')
+    hosted[HABITS] = shell('Daily routines & habits', habits_body(habits, _lead(HABITS)), 3, styles=board)
+    hosted[STEAM] = shell('Steam play sessions', steam_body(steam, _lead(STEAM)), 3, styles=board)
+    hosted[DEEP_WORK] = shell('Deep work & focus', deep_work_body(_lead(DEEP_WORK), work_sealed), 3,
+                              styles=board + VAULT_STYLES, scripts=VAULT_SCRIPTS)
+    apps = VAULT_SCRIPTS + ('assets/vault-apps.js',)
+    hosted[CONNECTIONS] = shell('Connections web', connections_body(_lead(CONNECTIONS)), 3, styles=board + VAULT_STYLES, scripts=apps)
+    hosted[TIME_TRACKER] = shell('Time Tracker', time_tracker_body(_lead(TIME_TRACKER, 'Time Tracker')), 2, styles=board + VAULT_STYLES, scripts=apps)
     smash_node = NODES['Sports-and-Entertainment/Gaming/Smash-Bros']
     smash_gem_html = atlas_gemini_cards_html(smash_node.path, gem_mappings, prefix(smash_node))
     hosted[SMASH_HUB] = shell(
@@ -725,7 +805,7 @@ def publish_portfolio(root: Path, site: Path, music: dict | None = None, code: d
     )
     hosted[COIN_FLIP] = shell('Mario Coin Decision & Override Lab', coin_flip_body(coin_flip, _lead(COIN_FLIP, 'Coin Flip Decision Lab')), 2,
                               styles=('assets/sports.css', 'assets/athletics.css'))
-    hosted[MACRO_STUDY] = shell('Economic Growth · The AI Iceberg Index', macro_study_body(studies['macro'], _lead(MACRO_STUDY)), 3,
+    hosted[MACRO_STUDY] = shell('Economic Growth · The AI Iceberg Index', macro_study_body(studies['macro'], _lead(MACRO_STUDY)), 3, math=True,
                                 styles=('assets/sports.css', 'assets/athletics.css', 'assets/studies.css'),
                                 scripts=('assets/studies.js',))
     hosted[MACRO_PAPER] = reader_html(
@@ -827,6 +907,18 @@ def publish_portfolio(root: Path, site: Path, music: dict | None = None, code: d
         byline='Liam McGrath · Macroeconomics & Fiscal Policy study (Gemini 4 Argon + Pandas · 20,079 tokens)',
         note='Population-normalized real generational accounting (1985–2025), exurban commute carbon elasticity, youth vaping excise concentration, and senior healthcare STiK multipliers.',
     )
+    for hosted_route, hosted_html in list(hosted.items()):
+        if not hosted_route.endswith('/index.html') or hosted_route in (REPORT, RULES, PITCH):
+            continue
+        node_path = hosted_route.removesuffix('/index.html')
+        if node_path in NODES and NODES[node_path].depth == 3 and 'data-theory-atlas-slot=' not in hosted_html and '</main>' in hosted_html:
+            extra_cards = atlas_theory_app_cards_html(node_path, workbench, prefix(NODES[node_path]))
+            extra_gem = (
+                atlas_gemini_cards_html(node_path, gem_mappings, prefix(NODES[node_path]))
+                if 'data-gemini-atlas-slot=' not in hosted_html
+                else ''
+            )
+            hosted[hosted_route] = hosted_html.replace('</main>', extra_cards + extra_gem + '</main>', 1)
     pages.update(hosted)
     for path, content in pages.items():
         write(site / path, content)

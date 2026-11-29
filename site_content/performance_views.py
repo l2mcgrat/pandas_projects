@@ -21,6 +21,7 @@ from .atlas import NODES, anchor
 from .atlas_views import hex_map
 from .coin_flip import mario_coin_floating_badge_html
 from .icons import icon_svg
+from .vault_views import locked_inline
 
 __all__ = ["load_human_performance", "overall_performance_body", "performance_rows"]
 
@@ -259,12 +260,57 @@ def _avg_metric(rows: list[dict[str, Any]], key: str, default: float) -> float:
     return round(mean(vals), 2) if vals else default
 
 
+# Shown in place of the placeholder blueprint once the sealed Finances pages or the time ledger exist.
+LIVE_BLUEPRINT: dict[str, tuple[str, str, str]] = {
+    "Overall-Performance/Finances/Cash-Flow-and-Budgeting": (
+        "Locked Dashboard", "Net and Core Cash Flow ($/month) & Card Spend by Group ($)",
+        "Money in and out for the month from the bank exports, with one-off items separated from core cash flow."),
+    "Overall-Performance/Finances/Savings-and-Net-Worth": (
+        "Locked Dashboard", "Reported Debt ($), Credit Score & Card Utilisation (%)",
+        "Month-by-month balances from the credit report, and today's counted assets and debts."),
+    "Overall-Performance/Finances/Investing-and-Portfolio": (
+        "Locked Dashboard", "Invested at Cost ($), Estimated Value ($) & TFSA Balance ($)",
+        "Holdings as reported by the owner and transfers to and from the brokerage."),
+    "Overall-Performance/Finances/Income-and-Compensation": (
+        "Locked Dashboard", "Hourly Rate ($/h), Gross and Take-Home ($/week)",
+        "The latest pay stub from gross to deposit, and each pay deposit in the month."),
+    "Overall-Performance/Finances/Tax-and-Cost-Optimization": (
+        "Locked Dashboard", "Card Interest and Fees ($/month), Payroll Tax (% of gross) & AI Tools ($)",
+        "What the card balance costs each month, payroll deductions, and AI and developer tool charges."),
+    "Overall-Performance/Finances/Financial-Goals-and-Milestones": (
+        "Locked Dashboard", "Savings Goal Progress (%) & Finances Pillar Score (pts)",
+        "The savings goal, the budget rule, dated milestones, and how the pillar score is built."),
+    "Overall-Performance/Time/Time-Allocation-Ledger": (
+        "Live Dashboard", "Hours per Week by Bucket (h/wk) & Hours Not Captured (h/wk)",
+        "Work, Maintenance and Leisure hours derived from the sleep, diet, training and music logs with stated assumptions."),
+    "Overall-Performance/Time/Deep-Work-and-Focus": (
+        "Locked Dashboard", "Project, Meeting and Ad Hoc Hours (h) & Overtime (h)",
+        "The owner's own bucket totals from the work time tracker, week by week. No project or meeting names are kept."),
+    "Overall-Performance/Stability/Daily-Routines-and-Habits": (
+        "Live Dashboard", "Habit Hit Rate (%), Streaks (days) & Training Days per Week",
+        "Rules applied to the sleep, diet, training, music and Steam logs: which habits held on which days, by weekday and week to week."),
+    "Overall-Performance/Stability/Social-and-Relationships": (
+        "Locked App", "Tie Strength (1–10) per Person & Dated Notes",
+        "A web of people and groups with weighted ties, edited from the phone or laptop and stored encrypted."),
+}
+
+
+def _blueprint_for(perf: dict[str, Any], pillar_key: str, leaf_path: str) -> tuple[str, str, str]:
+    if leaf_path in perf.get("liveLeaves", ()):
+        return LIVE_BLUEPRINT[leaf_path]
+    return PILLAR_BLUEPRINT.get(pillar_key, {}).get(leaf_path.rsplit("/", 1)[1], ("Placeholder Idea", "Custom KPI", "Open for definition."))
+
+
 def load_human_performance(
     root: Path,
     athletics: dict[str, Any],
     health: dict[str, Any],
     coin_flip: dict[str, Any],
     workbench: dict[str, Any],
+    time_ledger: dict[str, Any] | None = None,
+    *,
+    finance_locked: bool = False,
+    live_extra: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     """Synthesize live cross-domain telemetry and pillar scores for Overall Performance."""
     tracker = _load_daily_tracker(root)
@@ -306,9 +352,22 @@ def load_human_performance(
     composure_10 = round((det_avg + social_avg + (10.0 - irrit_avg) + diet_prec_avg) / 4.0, 2)
     stability_score = round(min(94.0, composure_10 * 9.2 + max(0.0, 8.0 - sleep_sd * 4.0)))
     time_score = round(min(92.0, focus_avg * 8.6 + min(14.0, reabs_done * 3.0 + total_workouts * 0.25)))
-    finances_score = None  # No finance log exists yet: unscored, and left out of the index.
+    # Finances are sealed in the vault: the public page shows no figure, and the public index leaves the pillar out.
+    finances_score = None
     deficit = int(diet_sum["averageDeficit"])  # positive = eating below expenditure
     diet_balance = f"{abs(deficit)} kcal/day {'deficit' if deficit >= 0 else 'surplus'}"
+    live_leaves = set()
+    if finance_locked:
+        live_leaves |= {path for path in LIVE_BLUEPRINT if "/Finances/" in path}
+        finance_card = {"maturity": "Locked · six dashboards in the vault", "badgeTone": "flat", "liveCount": 6,
+                        "primaryKpi": "Locked", "secondaryKpi": "Unlock the vault to see the score and readouts"}
+    else:
+        finance_card = {"maturity": "Placeholder Blueprint", "badgeTone": "flat", "liveCount": 0,
+                        "primaryKpi": "6 sub-ledgers outlined", "secondaryKpi": "Target: ≥30% savings margin · ≥6 mo runway"}
+    ledger_weeks = (time_ledger or {}).get("weeks") or []
+    if ledger_weeks:
+        live_leaves.add("Overall-Performance/Time/Time-Allocation-Ledger")
+    live_leaves |= {path for path in live_extra if path in LIVE_BLUEPRINT}
 
     pillars = [
         {
@@ -317,12 +376,8 @@ def load_human_performance(
             "title": "Finances",
             "order": "01",
             "score": finances_score,
-            "maturity": "Placeholder Blueprint",
-            "badgeTone": "flat",
-            "primaryKpi": "6 sub-ledgers outlined",
-            "secondaryKpi": "Target: ≥30% savings margin · ≥6 mo runway",
+            **finance_card,
             "summary": "Cash flow, savings rate, net worth velocity, portfolio cadence, tax/cost efficiency, and capital milestones.",
-            "liveCount": 0,
         },
         {
             "key": "Overall-Performance/Stability",
@@ -346,9 +401,10 @@ def load_human_performance(
             "maturity": "Hybrid Telemetry + Placeholders",
             "badgeTone": "warn",
             "primaryKpi": f"{focus_avg:.1f} / 10 focus",
-            "secondaryKpi": f"{reabs_hours:.1f} h REABS logged · {total_workouts} training blocks",
+            "secondaryKpi": (f"{time_ledger['average']['captured']:.0f} of 168 h/wk captured · {total_workouts} training blocks"
+                             if ledger_weeks else f"{reabs_hours:.1f} h REABS logged · {total_workouts} training blocks"),
             "summary": "168-hour weekly allocation ledger, deep-work focus blocks, weekly rhythm, screen-friction control, and recovery.",
-            "liveCount": 2,
+            "liveCount": 3 if ledger_weeks else 2,
         },
         {
             "key": "Overall-Performance/Athletics",
@@ -396,12 +452,16 @@ def load_human_performance(
     pillar_spread = round(pstdev(scores), 1)
 
     # "hours" is None until a log measures it; targets are placeholders that add up to 168 h.
+    training_hours = None
+    if ledger_weeks:
+        avg_hours = time_ledger["average"]["hours"]
+        training_hours = round(avg_hours["lifting"] + avg_hours["swimming"] + avg_hours["running"], 1)
     weekly_hours = [
         {"category": "Sleep & Nightly Recovery", "hours": round(avg_sleep * 7.0, 1), "target": 56.0, "pillar": "Health"},
         {"category": "Engineering, Career & Research", "hours": None, "target": 40.0, "pillar": "Finances / Career"},
         {"category": "Deep Study, Coding & Mental Map", "hours": None, "target": 15.0, "pillar": "Memory / Time"},
         {"category": "Social, Creative (Rap) & Leisure", "hours": None, "target": 24.0, "pillar": "Stability"},
-        {"category": "Athletics (Lift, Run, Swim)", "hours": None, "target": 9.0, "pillar": "Athletics"},
+        {"category": "Athletics (Lift, Run, Swim)", "hours": training_hours, "target": 9.0, "pillar": "Athletics"},
         {"category": "REABS, Meals, Commute & Buffer", "hours": None, "target": 24.0, "pillar": "Time / Stability"},
     ]
 
@@ -409,6 +469,9 @@ def load_human_performance(
         "overallIndex": overall_index,
         "pillarSpread": pillar_spread,
         "scoredPillars": len(scores),
+        "liveLeaves": sorted(live_leaves),
+        "financeLocked": finance_locked,
+        "ledgerWeeks": len(ledger_weeks),
         "totalWorkouts": total_workouts,
         "avgSleepHours": avg_sleep,
         "sleepStdHours": sleep_sd,
@@ -429,10 +492,8 @@ def performance_rows(perf: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
     blueprint_rows: list[dict[str, Any]] = []
     for p in perf["pillars"]:
         topic_node = NODES[p["key"]]
-        leaf_map = PILLAR_BLUEPRINT.get(p["key"], {})
         for leaf in topic_node.children:
-            leaf_slug = leaf.path.rsplit("/", 1)[1]
-            state, metric, idea = leaf_map.get(leaf_slug, ("Placeholder Idea", "Custom KPI", "Open for definition."))
+            state, metric, idea = _blueprint_for(perf, p["key"], leaf.path)
             blueprint_rows.append({
                 "pillar": p["title"],
                 "destination": leaf.title,
@@ -653,11 +714,9 @@ def overall_performance_body(perf: dict[str, Any], mental: dict[str, str]) -> st
         topic_node = NODES[p["key"]]
         topic_rel_url = p["key"].split("/", 1)[1] + "/index.html"
         leaf_links: list[str] = []
-        leaf_map = PILLAR_BLUEPRINT.get(p["key"], {})
         for leaf in topic_node.children:
             leaf_rel_url = leaf.path.split("/", 1)[1] + "/index.html"
-            leaf_slug = leaf.path.rsplit("/", 1)[1]
-            state, metric, idea = leaf_map.get(leaf_slug, ("Placeholder Idea", "Custom KPI", "Open for definition."))
+            state, metric, idea = _blueprint_for(perf, p["key"], leaf.path)
             state_tone = "up" if "Live" in state else ("warn" if "Partial" in state else "flat")
             leaf_links.append(
                 f'<a class="op-leaf-chip atlas-hover" href="{_e(leaf_rel_url)}" title="{_e(state)} · {_e(metric)}">'
@@ -672,8 +731,17 @@ def overall_performance_body(perf: dict[str, Any], mental: dict[str, str]) -> st
                 f'<td>{_e(idea)}</td>'
                 "</tr>"
             )
-        score_badge = (f'<span class="wb-badge wb-{_e(p["badgeTone"])}">{p["score"]} / 100 pts</span>'
-                       if p["score"] is not None else '<span class="wb-badge wb-flat">No score yet</span>')
+        locked = p["slug"] == "finances" and perf.get("financeLocked")
+        score_badge = (f'<span class="wb-badge wb-{_e(p["badgeTone"])}">{p["score"]} / 100 pts</span>' if p["score"] is not None
+                       else '<span class="wb-badge wb-flat">🔒 Locked</span>' if locked
+                       else '<span class="wb-badge wb-flat">No score yet</span>')
+        # The Finances readout is sealed: the public page carries a lock notice, and the vault swaps the real readout in.
+        meta = f'<p class="op-pillar-meta">{score_badge}<span>{_e(p["maturity"])}</span></p>'
+        readout = (locked_inline("finance/pillar", 1, "Score and readouts are in the vault.", before=meta) if locked else
+                   meta + '<div class="op-pillar-kpis">'
+                   f'<div><span>Primary Readout</span><strong>{_e(p["primaryKpi"])}</strong></div>'
+                   f'<div><span>Supporting Telemetry / Target</span><strong>{_e(p["secondaryKpi"])}</strong></div>'
+                   '</div>')
         pillar_cards.append(
             f'<article class="study-reg-card op-pillar-card" data-op-pillar="{_e(p["slug"])}">'
             f'<div class="op-pillar-head">'
@@ -682,12 +750,8 @@ def overall_performance_body(perf: dict[str, Any], mental: dict[str, str]) -> st
             f'<span class="eyebrow">Pillar {_e(p["order"])} of 06</span>'
             f'<h3><a href="{_e(topic_rel_url)}">{_e(p["title"])} <span aria-hidden="true">↗</span></a></h3>'
             f'</div></div>'
-            f'<p class="op-pillar-meta">{score_badge}<span>{_e(p["maturity"])}</span></p>'
             f'<p class="op-pillar-desc">{_e(p["summary"])}</p>'
-            f'<div class="op-pillar-kpis">'
-            f'<div><span>Primary Readout</span><strong>{_e(p["primaryKpi"])}</strong></div>'
-            f'<div><span>Supporting Telemetry / Target</span><strong>{_e(p["secondaryKpi"])}</strong></div>'
-            f'</div>'
+            f'{readout}'
             f'<div class="op-leaf-grid">{"".join(leaf_links)}</div>'
             f'<div class="op-pillar-foot">'
             f'<a class="button primary" href="{_e(topic_rel_url)}">Open {_e(p["title"])} Hexagon &amp; Readers ↗</a>'
@@ -714,17 +778,25 @@ def overall_performance_body(perf: dict[str, Any], mental: dict[str, str]) -> st
 
     score_note = ("Each score is a provisional 0–100 formula over the logs named on the pillar's card below; "
                   "the formulas are in site_content/performance_views.py. ")
-    if unscored:
+    if unscored and perf.get("financeLocked"):
+        score_note += "Finances is locked in the vault, so its score is not shown here and the index leaves it out. "
+    elif unscored:
         score_note += (f"{' and '.join(unscored)} {'has' if len(unscored) == 1 else 'have'} no log yet, "
                        "so there is no score and the index leaves it out. ")
     radar_html = _radar_svg(pillars, perf["overallIndex"]) + f'<p class="sports-note">{_e(score_note)}The dashed ring marks 75 pts.</p>'
 
+    if perf.get("ledgerWeeks"):
+        week_note = (f'Sleep is the mean of {perf["sleepNights"]} logged nights × 7. Training hours are estimated from the lifting, swimming '
+                     f'and running logs over {perf["ledgerWeeks"]} weeks. The other rows are placeholder targets. '
+                     '<a href="Time/Time-Allocation-Ledger/index.html">Open the Time Allocation Ledger ↗</a> for every week and every assumption.')
+    else:
+        week_note = (f'Only sleep is measured so far: the mean of {perf["sleepNights"]} logged nights × 7. '
+                     'The other rows are placeholder targets until those hours are logged somewhere.')
     week_html = (
         '<p class="sports-legend"><span class="series-1">■ Logged (h/wk)</span><span>▭ Placeholder target (h/wk)</span>'
         '<span>Targets add up to 168 h</span></p>'
         + _weekly_time_svg(perf["weeklyHours"])
-        + f'<p class="sports-note">Only sleep is measured so far: the mean of {perf["sleepNights"]} logged nights × 7. '
-          'The other rows are placeholder targets until those hours are logged somewhere.</p>'
+        + f'<p class="sports-note">{week_note}</p>'
     )
 
     if tracker:
@@ -738,22 +810,31 @@ def overall_performance_body(perf: dict[str, Any], mental: dict[str, str]) -> st
 
     downloads = _downloads(1, [("overall-performance-pillars.csv", "6-Pillar summary · CSV"),
                                ("overall-performance-blueprint.csv", "36-Destination blueprint · CSV")])
-    blueprint_html = (
-        '<p class="sports-note">Athletics and Health already have live dashboards. Finances, Stability and Time are first '
-        'outlines: their destinations and metrics are placeholder ideas to refine or replace.</p>'
-        + blueprint_table + downloads
-    )
+    live_fin = bool(perf.get("financeLocked"))
+    if live_fin:
+        blueprint_note = ("Athletics and Health have live dashboards; Finances has six, locked in the vault"
+                          + (", and Time has its allocation ledger" if perf.get("ledgerWeeks") else "")
+                          + ". The remaining Stability and Time destinations are first outlines: their metrics are placeholder ideas to refine or replace.")
+    else:
+        blueprint_note = ("Athletics and Health already have live dashboards. Finances, Stability and Time are first "
+                          "outlines: their destinations and metrics are placeholder ideas to refine or replace.")
+    blueprint_html = f'<p class="sports-note">{_e(blueprint_note)}</p>' + blueprint_table + downloads
+    hero_deck = ("Finances, stability, time, athletics, memory and health on one page. "
+                 + ("Athletics and health are read from the training, sleep and diet logs. Finances are locked: they open with the owner's vault passphrase. "
+                    "Stability and most of time are first outlines with placeholder metrics." if live_fin else
+                    "Athletics and health are read from the training, sleep and diet logs; finances, stability and time are first outlines with placeholder metrics."))
 
     return f'''<main id="main-content" class="collection-page sports-page athletics-page op-dashboard-page tone-gaming" data-overall-performance>{crumbs_html}
       <header class="sports-hero op-hero">
         <div class="sports-hero-copy">
           <p class="eyebrow"><span class="status-dot"></span> Field 05 of 06 · Dashboard</p>
           <h1>Overall Performance.<br>Every human system, <em>connected.</em></h1>
-          <p class="sports-deck">Finances, stability, time, athletics, memory and health on one page. Athletics and health are read from the training, sleep and diet logs; finances, stability and time are first outlines with placeholder metrics.</p>
+          <p class="sports-deck">{_e(hero_deck)}</p>
           <div class="toolbar home-actions">
             <a class="button primary" href="#op-navigation-title">Go to the six pillars ↓</a>
             <a class="button ghost" href="{_e(mm_href)}">Mental Map: § {_e(mm_title)} ↗</a>
             <a class="button ghost" href="{root_prefix}Updates/index.html">Sync Google Doc Logs ↗</a>
+            <a class="button primary" href="Time-Tracker/index.html">Time Tracker</a>
             <a class="button ghost" href="{root_prefix}Reminders/index.html">REABS &amp; Time Queue ↗</a>
             <a class="text-link" href="{root_prefix}Atlas/index.html">Full 259-node Atlas →</a>
             {coin_badge}
