@@ -82,6 +82,7 @@ FINANCE_LEAVES = tuple(f"Overall-Performance/Finances/{leaf}" for leaf in (
     "Tax-and-Cost-Optimization", "Financial-Goals-and-Milestones"))
 TIME_LEDGER = "Overall-Performance/Time/Time-Allocation-Ledger/index.html"
 DEEP_WORK = "Overall-Performance/Time/Deep-Work-and-Focus/index.html"
+SCREEN_TIME = "Overall-Performance/Time/Screen-Time-and-Friction/index.html"
 TIME_TRACKER = "Overall-Performance/Time-Tracker/index.html"  # an app, attached beside the six Time destinations
 HABITS = "Overall-Performance/Stability/Daily-Routines-and-Habits/index.html"
 CONNECTIONS = "Overall-Performance/Stability/Social-and-Relationships/index.html"
@@ -90,7 +91,7 @@ STEAM = "Sports-and-Entertainment/Gaming/Steam/index.html"
 HOSTED = frozenset(route.removesuffix("/index.html") for route in (
     QUANTUM, ALGORITHMS, REPORT, RULES, DASHBOARD, PITCH, FEELINGS, VOCABULARY, RUNNING, SWIMMING, WEIGHTLIFTING,
     SMASH_HUB, SLEEP, DIET, MACRO_STUDY, ALBERTA_STUDY, GAS_STUDY, SODIUM_STUDY, AI_COST_STUDY, GEN_TAX_STUDY, TIME_LEDGER,
-    DEEP_WORK, HABITS, CONNECTIONS, STEAM)) | frozenset(
+    DEEP_WORK, HABITS, CONNECTIONS, STEAM, SCREEN_TIME)) | frozenset(
     path for path in LEETCODE_LEAVES + RAP_LEAVES + DATABASE_LEAVES + FINANCE_LEAVES if not path.endswith("Dynamic-Programming"))
 
 
@@ -169,6 +170,9 @@ _HABITS = Feature(HABITS, "Stability · Habits", "Daily Routines & Habits", "Whi
                   "Overall-Performance/Stability/Daily-Routines-and-Habits", date="2026-11-28")
 _CONNECTIONS = Feature(CONNECTIONS, "App · Locked", "Connections web", "People, groups and how strong each tie is, with dated notes.",
                        "Overall-Performance/Stability/Social-and-Relationships", date="2026-11-28")
+_SCREEN = Feature(SCREEN_TIME, "Time · Screen time", "YouTube, measured",
+                  "98,000 plays since 2019: hours by kind of video, how interests shift, Shorts, and what plays after bedtime.",
+                  "Overall-Performance/Time/Screen-Time-and-Friction", date="2026-11-30")
 # One primary button at the top of a branch page, ahead of the Mental Map link.
 BRANCH_ACTIONS: dict[str, tuple[str, str]] = {
     "Overall-Performance/Time": ("Open the Time Tracker", TIME_TRACKER),
@@ -282,8 +286,9 @@ FEATURES: dict[str, tuple[Feature, ...]] = {
                                                             date="2026-10-04"),),
     "Sports-and-Entertainment/Sports-Analytics": (_UFC, _NBA),
     PREDICTIONS: (_UFC, _NBA),
-    "Overall-Performance": (_TRACKER, _RUN, _SWIM, _LIFT, _SLEEP, _DIET, _LEDGER, _HABITS, _COIN_FLIP),
-    "Overall-Performance/Time": (_TRACKER, _LEDGER),
+    "Overall-Performance": (_TRACKER, _RUN, _SWIM, _LIFT, _SLEEP, _DIET, _LEDGER, _SCREEN, _HABITS, _COIN_FLIP),
+    "Overall-Performance/Time": (_TRACKER, _LEDGER, _SCREEN),
+    "Sports-and-Entertainment/YouTube": (_SCREEN,),
     "Overall-Performance/Stability": (_HABITS, _CONNECTIONS, _COIN_FLIP),
     "Overall-Performance/Stability/Emotional-Regulation": (_COIN_FLIP,),
     _ATHLETICS: (_RUN, _SWIM, _LIFT),

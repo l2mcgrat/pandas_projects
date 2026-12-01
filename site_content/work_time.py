@@ -1,9 +1,10 @@
 """Work time, measured: a sealed page built from the owner's own totals in the work time tracker.
 
 The source is records/vault/private/work_time.json, typed in by hand from the tracker's
-dashboard. It holds hours per bucket and per day and nothing else: no project, task or
-meeting names, which belong to the employer. `python -B -m site_content.work_time` renders
-the page and encrypts it into records/vault/sealed/; the site shows a lock until the vault opens.
+dashboard: hours per bucket and per day, and (at the owner's request) the project, ad hoc and
+meeting names with the hours the dashboard labels. Names exist only in that private file and in
+the encrypted page. `python -B -m site_content.work_time` renders the page and encrypts it into
+records/vault/sealed/; the site shows a lock until the vault opens.
 """
 
 from __future__ import annotations
@@ -123,23 +124,58 @@ def render_work_time(data: dict[str, Any]) -> str:
         f"{_h(_known(first['project']))} to {_h(_known(last['project']))}.",
         f"Everything else is {data['otherBuckets'].lower()}; the photos did not show how those split.",
         "The numbers were read from photos of a screen, so a digit may be off; the totals at the top are the tracker's own.",
-        "Only hours per bucket are kept. Project, task and meeting names are the employer's and are not recorded anywhere in this site or its repository.",
+        "Project, task and meeting names appear only on this locked page; the public site shows bucket totals at most.",
     ]
     sections = [
         _section("01", "Buckets", "Where the logged hours went.", "work-buckets-title", bucket_chart + bucket_table),
         _section("02", "Weeks", "Worked, in meetings and on projects.", "work-weeks-title", _week_columns(weeks) + week_table + _notes(notes)),
         _section("03", "Days", "Projects and meetings, day by day.", "work-days-title", day_table),
     ]
+    sections += _named_sections(data)
     voice = data.get("voiceNotes")
     if voice:
-        minutes = voice["words"] / voice["wordsPerMinute"]
-        sections.append(_section("04", "Doubling up", "Voice notes recorded while driving.", "work-voice-title", _table(
-            "Time that did two jobs at once.", ["What", "Count", "Estimated length", "Basis"],
-            [["Voice notes while driving", voice["recordings"], f"{minutes:.0f} min",
-              f"{voice['words']:,} words at an assumed {voice['wordsPerMinute']} words a minute"]], "work-voice-table")
-            + _notes(["From here on, log these in the Time Tracker with Alongside set to Voice note, so the length is measured rather than estimated."])))
+        minutes = voice["minutes"] if "minutes" in voice else voice["words"] / voice["wordsPerMinute"]
+        basis = "Length read from the audio files" if "minutes" in voice else f"{voice['words']:,} words at an assumed {voice['wordsPerMinute']} words a minute"
+        sections.append(_section(f"{len(sections) + 1:02d}", "Doubling up", "Voice notes recorded while driving.", "work-voice-title", _table(
+            "Time that did two jobs at once.", ["What", "Count", "Length", "Basis"],
+            [["Voice notes while driving", voice["recordings"], f"{minutes:.0f} min", basis]], "work-voice-table")
+            + _notes(["Every voice note, with its title, is on the locked list in the Time Allocation Ledger."])))
     return (f'{hero}<p class="sports-scope">{_e(data["source"])}. This page is stored encrypted and opens only with the vault passphrase.</p>'
             f'{metrics}{"".join(sections)}')
+
+
+def _named_sections(data: dict[str, Any]) -> list[str]:
+    """Projects, tools, ad hoc work, meetings and admin, when the private file names them."""
+    found = []
+    projects, tools, adhoc, meetings, admin = (data.get(key) for key in ("projects", "tools", "adhoc", "meetings", "admin"))
+    if projects:
+        listed = sum(p["hours"] for p in projects["items"])
+        rows = [(p["name"], p["hours"], GREEN, f"{p['hours'] / projects['total'] * 100:.0f}% of project time") for p in projects["items"]]
+        rows.append((f"{len(projects['others'])} other projects", round(projects["total"] - listed, 1), GREY, ", ".join(projects["others"])))
+        chart = _hbars("work-projects", f"Project hours by project, {projects['total']:g} h in all (h)",
+                       "The labelled projects from the tracker, then everything else together.", rows, fmt=_h)
+        tool_table = ""
+        if tools:
+            tool_table = _table("Project hours by the tool used (rest: not applicable).", ["Tool", "Hours"],
+                                [[t["name"], _h(t["hours"])] for t in tools["items"]], "work-tools-table")
+        found.append(_section("04", "Projects", "Which projects took the time.", "work-projects-title",
+                              chart + tool_table + _notes([f"Read from {projects['source']}; the smaller projects' hours were not labelled."])))
+    if adhoc:
+        listed = sum(a["hours"] for a in adhoc["items"])
+        rows = [[a["name"], _h(a["hours"])] for a in adhoc["items"]] + [[", ".join(adhoc["others"]), _h(round(adhoc["total"] - listed, 1))]]
+        found.append(_section("05", "Ad hoc", "Unplanned work that cut into project time.", "work-adhoc-title",
+                              _table(f"Ad hoc hours, {adhoc['total']:g} h in all.", ["What", "Hours"], rows, "work-adhoc-table")))
+    if meetings or admin:
+        parts = []
+        if admin:
+            parts.append(_table("Admin hours per week, from the planner's hours-by-type legend (approximate).", ["Week", "Admin"],
+                                [[_week_label(w["weekOf"], 5), _h(w["hours"])] for w in admin["weeks"]], "work-admin-table"))
+        if meetings:
+            parts.append(_table(f"Meetings, {meetings['total']:g} h in all.", ["Kind", "Meetings"],
+                                [["Recurring", ", ".join(meetings["recurring"])], ["One-off or project", ", ".join(meetings["others"])]],
+                                "work-meetings-table"))
+        found.append(_section("06", "Meetings & admin", "Meetings by name and admin by week.", "work-meetings-title", "".join(parts)))
+    return found
 
 
 def seal_work_time(root: Path) -> Path | None:

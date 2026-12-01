@@ -85,6 +85,25 @@ def _leisure_weeks(weeks: list[dict[str, Any]], labels: dict[str, str]) -> str:
                   "Stacked bars, one per week: weightlifting, swimming, running, video games, whiteboards, and rap writing and practice.", "".join(parts), 290)
 
 
+def _alongside(ledger: dict[str, Any]) -> str:
+    from .vault_views import locked_slot
+    from .voice_notes import SEALED_NAME as VOICE_SEALED
+    weeks, info = ledger["weeks"], ledger.get("alongside", [])
+    if not info:
+        return ""
+    keys = [item["key"] for item in info]
+    labels = {item["key"]: item["label"] for item in info}
+    table = _table("Measured time that runs beside the 168 hours, per week.", ["Week"] + [labels[k] for k in keys],
+                   [[_week_label(w["weekOf"])] + [_hours(w["alongside"].get(k, 0.0)) for k in keys] for w in weeks], "time-ledger-alongside-table")
+    basis = _table("Where these hours come from.", ["Measure", "Basis"], [[item["label"], item["basis"]] for item in info], "time-ledger-alongside-basis")
+    average = ledger["average"].get("alongside", {})
+    links = ('<p class="sports-scope"><a href="../Screen-Time-and-Friction/index.html">YouTube in full: interests by month since 2019 ↗</a></p>')
+    locked = locked_slot(VOICE_SEALED, 3, "The voice-note list is locked", "Titles and lengths of every voice note open with the vault passphrase.")
+    note = _notes([f"On average {average.get('youtube', 0.0):.1f} h a week of YouTube while awake, "
+                   f"{average.get('youtubeLearning', 0.0):.1f} h of it learning, and {average.get('voiceNotes', 0.0) * 60:.0f} min of voice notes."])
+    return table + note + basis + links + locked
+
+
 def time_ledger_body(ledger: dict[str, Any], lead: str = "") -> str:
     weeks, average = ledger["weeks"], ledger["average"]
     labels = {c["key"]: c["label"] for c in ledger["categories"]}
@@ -127,7 +146,8 @@ def time_ledger_body(ledger: dict[str, Any], lead: str = "") -> str:
         "Work hours are the same assumed figure every weekday, so this page cannot show overtime or a day off.",
         "Rap hours follow commit dates. Lyrics written earlier and uploaded later land on the upload day.",
         "Values marked Placeholder were chosen to get a first number and have not been timed.",
-        "Activities done at the same time, such as audio while driving or cooking, are not modelled yet; the ledger assumes one activity at a time.",
+        "YouTube and voice notes are measured but kept out of the 168 hours, because they mostly run alongside cooking, eating or driving; "
+        "they are in the Alongside section instead.",
     ])
     files = [("time-ledger.json", "Ledger (JSON)"), ("time-ledger-weeks.csv", "Weeks (CSV)"), ("time-ledger-days.csv", "Days (CSV)"),
              ("time-ledger-assumptions.csv", "Assumptions (CSV)")]
@@ -135,8 +155,9 @@ def time_ledger_body(ledger: dict[str, Any], lead: str = "") -> str:
         _section("01", "Weeks", "Each week against 168 hours.", "ledger-weeks-title", (_stacked_weeks(weeks) if weeks else "") + week_table),
         _section("02", "Average", "The average week, activity by activity.", "ledger-average-title", average_chart + basis_table),
         _section("03", "Leisure and goals", "Training and rap, week by week.", "ledger-leisure-title", _leisure_weeks(weeks, labels) if weeks else ""),
-        _section("04", "Assumptions", "How logs become hours.", "ledger-assumptions-title", assumptions + notes),
-        _section("05", "Missing", "What is not captured yet.", "ledger-missing-title", missing),
+        _section("04", "Alongside", "YouTube and voice notes, running beside everything else.", "ledger-alongside-title", _alongside(ledger)),
+        _section("05", "Assumptions", "How logs become hours.", "ledger-assumptions-title", assumptions + notes),
+        _section("06", "Missing", "What is not captured yet.", "ledger-missing-title", missing),
         _section("··", "Data", "Download the ledger.", "ledger-data-title", _downloads(3, files)),
     ]
     return (f'<main id="main-content" class="collection-page sports-page athletics-page time-page">{lead}{hero}'

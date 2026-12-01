@@ -18,7 +18,7 @@ from .atlas import ANCHORS, NODES, ROOT, walk
 from .atlas_tree import atlas_schema_script, atlas_tree_body
 from .atlas_views import (AI_COST_PAPER, AI_COST_STUDY, AI_COST_TAB, ALBERTA_PAPER, ALBERTA_STUDY, ALGORITHMS, ATLAS, CHANGE_LOG, COIN_FLIP, COMPLETION, CONNECTIONS, CONTROL, DASHBOARD, DATABASE_LEAVES, DEEP_WORK, DIET,
                           FEELINGS, FINANCE_LEAVES, GAS_PAPER, GAS_STUDY, GAS_TAB, GEN_TAX_PAPER, GEN_TAX_STUDY, GEN_TAX_TAB, GUIDE, HABITS, HOSTED, LEETCODE, LEETCODE_LEAVES, MACRO_PAPER, MACRO_STUDY, NBA, PITCH,
-                          PREDICTIONS, QUANTUM, RAP_LEAVES, REMINDERS, REPORT, RULES, RUNNING, SLEEP, SMASH_1V1, SMASH_HUB, SMASH_NEW_MAINS, SMASH_NEXT_MAINS, SODIUM_PAPER, SODIUM_STUDY, SODIUM_TAB, STEAM, SWIMMING, TIME_LEDGER, TIME_TRACKER, TRAFFIC, UFC, UPCOMING, UPDATES, VOCABULARY,
+                          PREDICTIONS, QUANTUM, RAP_LEAVES, REMINDERS, REPORT, RULES, RUNNING, SLEEP, SMASH_1V1, SMASH_HUB, SMASH_NEW_MAINS, SMASH_NEXT_MAINS, SODIUM_PAPER, SODIUM_STUDY, SODIUM_TAB, SCREEN_TIME, STEAM, SWIMMING, TIME_LEDGER, TIME_TRACKER, TRAFFIC, UFC, UPCOMING, UPDATES, VOCABULARY,
                           WEIGHTLIFTING, WORKBENCH, branch_body, branch_stage, home_hero, leaf_body, prefix, premade_body, strip)
 from .basketball import export_rows, load_basketball
 from .career import career_body, resume_body
@@ -35,6 +35,8 @@ from .vault import KEYRING as VAULT_KEYRING, SEALED as VAULT_SEALED, sealed_name
 from .vault_pages import connections_body, deep_work_body, time_tracker_body
 from .vault_views import VAULT_SCRIPTS, VAULT_STYLES, locked_slot
 from .work_time import SEALED_NAME as WORK_SEALED
+from .voice_notes import load_voice_notes
+from .youtube import load_youtube_summary, youtube_body, youtube_rows
 from .theory_map import atlas_theory_app_cards_html, node_has_theory_equation
 from .health import health_rows, load_health
 from .health_views import diet_body, sleep_body
@@ -580,8 +582,13 @@ def publish_portfolio(root: Path, site: Path, music: dict | None = None, code: d
     steam = load_steam_sessions(root)
     for name, rows in steam_rows(steam).items():
         write(assets / 'data' / f'{name}.csv', csv_text(rows))
+    youtube = load_youtube_summary(root)
+    for name, rows in youtube_rows(youtube).items():
+        write(assets / 'data' / f'{name}.csv', csv_text(rows))
+    voice_notes = load_voice_notes(root)
     time_ledger = load_time_ledger(athletics, health, workbench,
-                                   load_analysis(root, 'rap-commits', rap_commit_log, root.parent / 'music_work'), steam)
+                                   load_analysis(root, 'rap-commits', rap_commit_log, root.parent / 'music_work'), steam,
+                                   youtube=youtube, voice=voice_notes)
     write(assets / 'data' / 'time-ledger.json', safe_json(time_ledger))
     for name, rows in time_rows(time_ledger).items():
         write(assets / 'data' / f'{name}.csv', csv_text(rows))
@@ -593,6 +600,8 @@ def publish_portfolio(root: Path, site: Path, music: dict | None = None, code: d
     live_extra = [HABITS.removesuffix('/index.html'), CONNECTIONS.removesuffix('/index.html')]
     if work_sealed:
         live_extra.append(DEEP_WORK.removesuffix('/index.html'))
+    if youtube:
+        live_extra.append(SCREEN_TIME.removesuffix('/index.html'))
     human_perf = load_human_performance(root, athletics, health, coin_flip, workbench, time_ledger,
                                         finance_locked=finance_locked, live_extra=tuple(live_extra))
     write(assets / 'data' / 'overall-performance.json', safe_json(human_perf))
@@ -768,8 +777,10 @@ def publish_portfolio(root: Path, site: Path, music: dict | None = None, code: d
                                   f'<main id="main-content" class="collection-page sports-page athletics-page finance-page">{_lead(route)}{locked}</main>',
                                   3, styles=('assets/sports.css', 'assets/athletics.css') + VAULT_STYLES, scripts=VAULT_SCRIPTS)
     hosted[TIME_LEDGER] = shell('Time allocation ledger', time_ledger_body(time_ledger, _lead(TIME_LEDGER)), 3,
-                                styles=('assets/sports.css', 'assets/athletics.css'))
+                                styles=('assets/sports.css', 'assets/athletics.css') + VAULT_STYLES, scripts=VAULT_SCRIPTS)
     board = ('assets/sports.css', 'assets/athletics.css')
+    hosted[SCREEN_TIME] = shell('Screen time · YouTube', youtube_body(youtube, _lead(SCREEN_TIME), 3), 3,
+                                styles=board + VAULT_STYLES, scripts=VAULT_SCRIPTS)
     hosted[HABITS] = shell('Daily routines & habits', habits_body(habits, _lead(HABITS)), 3, styles=board)
     hosted[STEAM] = shell('Steam play sessions', steam_body(steam, _lead(STEAM)), 3, styles=board)
     hosted[DEEP_WORK] = shell('Deep work & focus', deep_work_body(_lead(DEEP_WORK), work_sealed), 3,

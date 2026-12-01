@@ -6,6 +6,8 @@ name: Hourly reminders and vault records
 # 2. Vault: append the encrypted, signed records the time tracker and connections web posted to
 #    ntfy to records/vault/events.jsonl. The job holds only the public signing key, so it can
 #    check where a record came from and cannot read it. See site_content/vault_ingest.py.
+# 3. Steam: log the Steam playtime totals whenever they move, so play is measured hour by hour.
+#    Needs the STEAM_API_KEY secret; without it the step logs that and does nothing. See site_content/steam_sync.py.
 # A late or skipped run is covered by the following ones; nothing is sent or stored twice.
 
 on:
@@ -19,6 +21,7 @@ on:
       - 'records/vault/keyring.json'
       - 'site_content/reabs_notify.py'
       - 'site_content/vault_ingest.py'
+      - 'site_content/steam_sync.py'
       - '.github/workflows/reabs-dispatch.yml'
 
 permissions:
@@ -33,7 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Check out only the two scripts and their data
+      - name: Check out only the three scripts and their data
         uses: actions/checkout@v4
         with:
           sparse-checkout: |
@@ -43,6 +46,9 @@ jobs:
             site_content/__init__.py
             site_content/reabs_notify.py
             site_content/vault_ingest.py
+            site_content/steam_sync.py
+            records/gaming/steam_library.json
+            records/gaming/steam_playtime.jsonl
           sparse-checkout-cone-mode: false
 
       # Email copies need an ntfy.sh access token: ntfy.sh refuses email from anonymous senders.
@@ -56,13 +62,19 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 -B -m site_content.vault_ingest
 
+      - name: Record Steam playtime
+        if: ${{ !cancelled() }}
+        env:
+          STEAM_API_KEY: ${{ secrets.STEAM_API_KEY }}
+        run: python3 -B -m site_content.steam_sync
+
       - name: Commit what changed
         if: ${{ !cancelled() }}
         run: |
-          git add records/workbench/workbench.json records/vault/events.jsonl
+          git add records/workbench/workbench.json records/vault/events.jsonl records/gaming/steam_library.json records/gaming/steam_playtime.jsonl
           if ! git diff --cached --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -m "Hourly: record phone replies and vault records [skip ci]"
+            git commit -m "Hourly: record phone replies, vault records and Steam playtime [skip ci]"
             git push origin main || (git pull --rebase origin main && git push origin main)
           fi

@@ -8,3 +8,8 @@ records/finances/private/
 # Vault key material, the generated passphrase and the decrypted SQLite copy stay on this computer.
 # Everything else under records/vault/ is ciphertext or public keys. See site_content/vault.py.
 records/vault/private/
+
+# Steam Web API key (personal). The hourly workflow reads it from the STEAM_API_KEY secret instead.
+records/gaming/private/
+# YouTube Takeout: titles, channels, searches and comments stay on this computer (site_content/youtube.py).
+records/youtube/private/

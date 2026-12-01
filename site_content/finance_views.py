@@ -223,8 +223,44 @@ def cash_flow_body(fin: dict[str, Any]) -> str:
         _section("02", "The surplus", "Where the net cash ended up.", "cash-went-title", went_chart),
         _section("03", "The card", "Purchases, interest and payments, month by month.", "cash-card-title", card_chart + card_table),
         _section("04", "Twelve months", "Card spending by group.", "cash-groups-title", group_chart),
-        _section("05", "Budget", "The rule, and how the numbers are counted.", "cash-rule-title", rule + notes),
+        *([_section("05", "How it was paid", "In person, online, subscriptions and fixed bills.", "cash-channels-title", _channels_view(fin["channels"]))]
+          if fin.get("channels", {}).get("channels") else []),
+        _section("06", "Budget", "The rule, and how the numbers are counted.", "cash-rule-title", rule + notes),
     ])
+
+
+def _channels_view(data: dict[str, Any]) -> str:
+    """Spending by how it was paid, with average ticket size, and the same group bought both ways."""
+    colours = {"In person": GREEN, "Online": BLUE, "Subscriptions": VIOLET, "Fixed, bills & debt": GREY}
+    channels = data["channels"]
+    total = sum(c["total"] for c in channels) or 1.0
+    chart = _hbars("finance-channels", f"Spending by how it was paid, {data['from']} to {data['to']} ($)",
+                   "Card and chequing spending split four ways, with the share of the total and the typical charge.",
+                   [(c["channel"], c["total"], colours[c["channel"]], f"{c['total'] / total * 100:.0f}% · {c['count']} charges · median {_usd(c['median'])}")
+                    for c in channels])
+    table = _table("Each way of paying: how often, how much in all, and how big a typical charge was.",
+                   ["How it was paid", "Charges", "Total", "Average charge", "Median charge", "Largest group"],
+                   [[c["channel"], c["count"], _usd(c["total"]), _usd(c["average"]), _usd(c["median"]),
+                     max(c["groups"], key=lambda g: g["amount"])["group"] if c["groups"] else ""] for c in channels], "finance-channels-table")
+    months = channels[0]["months"]
+    month_chart = _columns("finance-channel-months", "Spending each month by how it was paid ($)", "One group of bars per month.",
+                           [_short_month(m["month"]) for m in months],
+                           [(c["channel"], colours[c["channel"]], [m["amount"] for m in c["months"]]) for c in channels])
+    same = data.get("sameGroup", [])
+    compare = ""
+    notes = ["In person means the card or debit was used at a till; that is every charge that is not a subscription, a known online "
+             "merchant, or a fixed bill or debt payment.",
+             "A subscription is a merchant charged the same amount, within a dollar, in three or more months.",
+             "Uber rides and Uber Eats count as online: they are paid in an app, not at a till.",
+             "Correct any merchant with a \"channels\" entry in records/finances/private/rules.json."]
+    if same:
+        compare = _table("The same kind of purchase made in person and online: count and average charge.",
+                         ["Group", "In person: charges", "In person: average", "Online: charges", "Online: average"],
+                         [[g["group"], g["inPersonCount"], _usd(g["inPersonAverage"]), g["onlineCount"], _usd(g["onlineAverage"])] for g in same],
+                         "finance-channels-same")
+        cheaper = [g for g in same if g["inPersonAverage"] < g["onlineAverage"]]
+        notes.insert(0, f"In {len(cheaper)} of {len(same)} groups bought both ways, the average in-person charge was smaller than the online one.")
+    return chart + table + month_chart + compare + _notes(notes)
 
 
 def _holding_value(holding: dict[str, Any]) -> float:

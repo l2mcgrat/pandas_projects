@@ -285,7 +285,10 @@ LIVE_BLUEPRINT: dict[str, tuple[str, str, str]] = {
         "Work, Maintenance and Leisure hours derived from the sleep, diet, training and music logs with stated assumptions."),
     "Overall-Performance/Time/Deep-Work-and-Focus": (
         "Locked Dashboard", "Project, Meeting and Ad Hoc Hours (h) & Overtime (h)",
-        "The owner's own bucket totals from the work time tracker, week by week. No project or meeting names are kept."),
+        "The owner's own totals from the work time tracker, week by week and project by project. Names appear only inside the vault."),
+    "Overall-Performance/Time/Screen-Time-and-Friction": (
+        "Live Dashboard", "Awake YouTube Hours (h/wk), Learning Share (%) & Shorts Share (%)",
+        "The full YouTube watch history since 2019, sorted by kind of video, with plays inside the sleep window left out."),
     "Overall-Performance/Stability/Daily-Routines-and-Habits": (
         "Live Dashboard", "Habit Hit Rate (%), Streaks (days) & Training Days per Week",
         "Rules applied to the sleep, diet, training, music and Steam logs: which habits held on which days, by weekday and week to week."),

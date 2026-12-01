@@ -68,5 +68,5 @@ def deep_work_body(lead: str = "", sealed: bool = True) -> str:
             if sealed else '<p class="sports-note">No measured work time has been sealed yet.</p>')
     return (f'<main id="main-content" class="collection-page sports-page athletics-page work-page">{lead}'
             f'<div data-vault-hide-when-open>{hero}'
-            '<p class="sports-scope">Only hours per bucket are kept. Project, task and meeting names are the employer\'s and are not stored anywhere in this site.</p></div>'
+            '<p class="sports-scope">Project, ad hoc and meeting names are inside the locked page only; visitors see nothing from the work tracker.</p></div>'
             f'{slot}</main>')

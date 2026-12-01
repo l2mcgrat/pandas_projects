@@ -1,0 +1,132 @@
+{
+ "steamId": "76561199575615754",
+ "updatedAt": "2026-12-01T00:13Z",
+ "games": [
+  {
+   "appid": 1030300,
+   "name": "Hollow Knight: Silksong",
+   "minutes": 123975,
+   "lastPlayed": 1794763566
+  },
+  {
+   "appid": 230270,
+   "name": "N++",
+   "minutes": 109682,
+   "lastPlayed": 1795371459
+  },
+  {
+   "appid": 367520,
+   "name": "Hollow Knight",
+   "minutes": 70543,
+   "lastPlayed": 1792930556
+  },
+  {
+   "appid": 1057090,
+   "name": "Ori and the Will of the Wisps",
+   "minutes": 21017,
+   "lastPlayed": 1767000778
+  },
+  {
+   "appid": 1966720,
+   "name": "Lethal Company",
+   "minutes": 7316,
+   "lastPlayed": 1777236530
+  },
+  {
+   "appid": 115800,
+   "name": "Owlboy",
+   "minutes": 2196,
+   "lastPlayed": 1723975145
+  },
+  {
+   "appid": 261570,
+   "name": "Ori and the Blind Forest",
+   "minutes": 821,
+   "lastPlayed": 1722829346
+  },
+  {
+   "appid": 3949040,
+   "name": "RV There Yet?",
+   "minutes": 370,
+   "lastPlayed": 1795378608
+  },
+  {
+   "appid": 1091500,
+   "name": "Cyberpunk 2077",
+   "minutes": 225,
+   "lastPlayed": 1795977427
+  },
+  {
+   "appid": 1326470,
+   "name": "Sons Of The Forest",
+   "minutes": 173,
+   "lastPlayed": 1702095690
+  },
+  {
+   "appid": 690120,
+   "name": "Inked: A Tale of Love",
+   "minutes": 120,
+   "lastPlayed": 1726285684
+  },
+  {
+   "appid": 95400,
+   "name": "ibb & obb",
+   "minutes": 66,
+   "lastPlayed": 1722739947
+  },
+  {
+   "appid": 728880,
+   "name": "Overcooked! 2",
+   "minutes": 41,
+   "lastPlayed": 1724296735
+  },
+  {
+   "appid": 1809540,
+   "name": "Nine Sols",
+   "minutes": 6,
+   "lastPlayed": 1795907108
+  },
+  {
+   "appid": 1071870,
+   "name": "Biped",
+   "minutes": 0,
+   "lastPlayed": 0
+  },
+  {
+   "appid": 504230,
+   "name": "Celeste",
+   "minutes": 0,
+   "lastPlayed": 0
+  },
+  {
+   "appid": 956030,
+   "name": "Creaks",
+   "minutes": 0,
+   "lastPlayed": 0
+  },
+  {
+   "appid": 1462040,
+   "name": "FINAL FANTASY VII REMAKE INTERGRADE",
+   "minutes": 0,
+   "lastPlayed": 0
+  },
+  {
+   "appid": 477160,
+   "name": "Human Fall Flat",
+   "minutes": 0,
+   "lastPlayed": 0
+  },
+  {
+   "appid": 40700,
+   "name": "Machinarium",
+   "minutes": 0,
+   "lastPlayed": 0
+  },
+  {
+   "appid": 387290,
+   "name": "Ori and the Blind Forest: Definitive Edition",
+   "minutes": 0,
+   "lastPlayed": 0
+  }
+ ]
+}

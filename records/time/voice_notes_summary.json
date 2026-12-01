@@ -1,0 +1,218 @@
+{
+ "notes": 41,
+ "minutes": 731.9,
+ "drivingMinutes": 543.3,
+ "firstDate": "2025-11-25",
+ "lastDate": "2026-11-27",
+ "kinds": {
+  "rap": "Rap verse or song idea",
+  "idea": "Business & economics idea",
+  "planning": "Planning, data & this site",
+  "reflection": "Reflection & journal",
+  "untitled": "Untitled"
+ },
+ "months": [
+  {
+   "month": "2025-11",
+   "notes": 4,
+   "minutes": 20.2,
+   "drivingMinutes": 9.5,
+   "kinds": {
+    "planning": 9.5,
+    "reflection": 3.6,
+    "untitled": 7.1
+   }
+  },
+  {
+   "month": "2025-12",
+   "notes": 25,
+   "minutes": 464.0,
+   "drivingMinutes": 329.0,
+   "kinds": {
+    "idea": 112.1,
+    "planning": 22.3,
+    "rap": 13.5,
+    "reflection": 27.8,
+    "untitled": 288.3
+   }
+  },
+  {
+   "month": "2026-01",
+   "notes": 4,
+   "minutes": 119.4,
+   "drivingMinutes": 93.6,
+   "kinds": {
+    "reflection": 25.8,
+    "untitled": 93.6
+   }
+  },
+  {
+   "month": "2026-04",
+   "notes": 2,
+   "minutes": 22.8,
+   "drivingMinutes": 22.8,
+   "kinds": {
+    "reflection": 22.8
+   }
+  },
+  {
+   "month": "2026-05",
+   "notes": 1,
+   "minutes": 10.5,
+   "drivingMinutes": 10.5,
+   "kinds": {
+    "planning": 10.5
+   }
+  },
+  {
+   "month": "2026-07",
+   "notes": 3,
+   "minutes": 50.0,
+   "drivingMinutes": 32.9,
+   "kinds": {
+    "untitled": 50.0
+   }
+  },
+  {
+   "month": "2026-11",
+   "notes": 2,
+   "minutes": 45.0,
+   "drivingMinutes": 45.0,
+   "kinds": {
+    "planning": 45.0
+   }
+  }
+ ],
+ "days": [
+  {
+   "date": "2025-11-25",
+   "minutes": 20.2,
+   "drivingMinutes": 9.5
+  },
+  {
+   "date": "2025-12-03",
+   "minutes": 13.0,
+   "drivingMinutes": 0.0
+  },
+  {
+   "date": "2025-12-04",
+   "minutes": 8.7,
+   "drivingMinutes": 0.0
+  },
+  {
+   "date": "2025-12-05",
+   "minutes": 34.2,
+   "drivingMinutes": 12.3
+  },
+  {
+   "date": "2025-12-08",
+   "minutes": 23.8,
+   "drivingMinutes": 22.3
+  },
+  {
+   "date": "2025-12-15",
+   "minutes": 4.4,
+   "drivingMinutes": 0.0
+  },
+  {
+   "date": "2025-12-16",
+   "minutes": 87.6,
+   "drivingMinutes": 66.3
+  },
+  {
+   "date": "2025-12-17",
+   "minutes": 14.4,
+   "drivingMinutes": 0.0
+  },
+  {
+   "date": "2025-12-18",
+   "minutes": 40.5,
+   "drivingMinutes": 7.1
+  },
+  {
+   "date": "2025-12-19",
+   "minutes": 54.9,
+   "drivingMinutes": 54.9
+  },
+  {
+   "date": "2025-12-22",
+   "minutes": 57.4,
+   "drivingMinutes": 57.4
+  },
+  {
+   "date": "2025-12-23",
+   "minutes": 92.9,
+   "drivingMinutes": 92.9
+  },
+  {
+   "date": "2025-12-25",
+   "minutes": 16.4,
+   "drivingMinutes": 0.0
+  },
+  {
+   "date": "2025-12-27",
+   "minutes": 15.8,
+   "drivingMinutes": 15.8
+  },
+  {
+   "date": "2026-01-04",
+   "minutes": 30.6,
+   "drivingMinutes": 30.6
+  },
+  {
+   "date": "2026-01-06",
+   "minutes": 63.0,
+   "drivingMinutes": 63.0
+  },
+  {
+   "date": "2026-01-07",
+   "minutes": 6.7,
+   "drivingMinutes": 0.0
+  },
+  {
+   "date": "2026-01-21",
+   "minutes": 19.1,
+   "drivingMinutes": 0.0
+  },
+  {
+   "date": "2026-04-29",
+   "minutes": 12.0,
+   "drivingMinutes": 12.0
+  },
+  {
+   "date": "2026-04-30",
+   "minutes": 10.8,
+   "drivingMinutes": 10.8
+  },
+  {
+   "date": "2026-05-21",
+   "minutes": 10.5,
+   "drivingMinutes": 10.5
+  },
+  {
+   "date": "2026-07-03",
+   "minutes": 6.4,
+   "drivingMinutes": 0.0
+  },
+  {
+   "date": "2026-07-07",
+   "minutes": 10.7,
+   "drivingMinutes": 0.0
+  },
+  {
+   "date": "2026-07-22",
+   "minutes": 32.9,
+   "drivingMinutes": 32.9
+  },
+  {
+   "date": "2026-11-22",
+   "minutes": 26.9,
+   "drivingMinutes": 26.9
+  },
+  {
+   "date": "2026-11-27",
+   "minutes": 18.1,
+   "drivingMinutes": 18.1
+  }
+ ]
+}

@@ -57,6 +57,7 @@ ACCOUNT_TYPES = ("revolving", "mortgage", "installment", "open")
 OWNER_TEXT_KEYS = frozenset({"label", "title", "status", "when", "account", "valueSource", "linkedReminder", "id", "role"})
 FIXED_TEXT = frozenset(SPEND_GROUPS + INCOME_GROUPS + TRANSFER_GROUPS + ACCOUNT_TYPES
                        + tuple(band for _, band in CREDIT_BANDS)
+                       + ("In person", "Online", "Subscriptions", "Fixed, bills & debt")
                        + ("card", "chequing", "weekly", "biweekly", "monthly", "CAD", "Interest", "Card fees"))
 
 # The bank's own category column, used only when no private rule matches.
@@ -208,6 +209,73 @@ def _classify(row: dict[str, Any], rules: dict[str, list[dict[str, Any]]], notes
 def _signed(entry: dict[str, Any]) -> int:
     """Cents out of pocket for an expense (refunds negative); cents received for income."""
     return entry["credit"] - entry["debit"] if entry["kind"] == "income" else entry["debit"] - entry["credit"]
+
+
+CHANNELS = ("In person", "Online", "Subscriptions", "Fixed, bills & debt")
+FIXED_GROUPS = ("Housing", "Insurance", "Phone & Internet", "Family Repayment") + DEBT_GROUPS
+_ONLINE = re.compile(r"amazon|uber|\.com|anthropic|openai|google|steam|nintendo|microsoft|github|coursera|leetcode|spotify|youtube|"
+                     r"crunchyroll|paramount|netflix|onlyfans|namecheap|curiosity|studio one|apple|playstation|xbox|patreon|ebay|paypal", re.I)
+
+
+def spending_channels(entries: list[dict[str, Any]], overrides: dict[str, str] | None = None) -> dict[str, Any]:
+    """Spending split by how it was paid: at a till, online, by subscription, or as a fixed bill or debt.
+
+    A merchant charged the same amount (within a dollar) in three or more months is a subscription.
+    Known online merchants are online; housing, insurance, phone, family repayment and debt are
+    fixed; everything else on the card was paid in person. `overrides` (rules.json "channels")
+    maps a lower-case piece of a description to a channel, and wins.
+    """
+    overrides = {key.lower(): value for key, value in (overrides or {}).items() if value in CHANNELS}
+    spend = [e for e in entries if e["kind"] == "expense" and _signed(e) > 0]
+    charges: dict[str, list[tuple[str, int]]] = defaultdict(list)
+    for entry in spend:
+        charges[entry["description"].lower()].append((entry["date"][:7], _signed(entry)))
+    recurring = set()
+    for merchant, items in charges.items():
+        months = {month for month, _ in items}
+        amounts = sorted(cents for _, cents in items)
+        if len(months) >= 3 and amounts[-1] - amounts[0] <= 100:
+            recurring.add(merchant)
+
+    def channel_of(entry: dict[str, Any]) -> str:
+        text = entry["description"].lower()
+        for piece, channel in overrides.items():
+            if piece in text:
+                return channel
+        if entry["group"] in FIXED_GROUPS:
+            return "Fixed, bills & debt"
+        if text in recurring:
+            return "Subscriptions"
+        return "Online" if _ONLINE.search(text) else "In person"
+
+    tagged = [(channel_of(e), e) for e in spend]
+    months = sorted({e["date"][:7] for _, e in tagged})
+    result = []
+    for channel in CHANNELS:
+        items = [e for c, e in tagged if c == channel]
+        if not items:
+            continue
+        amounts = sorted(_signed(e) for e in items)
+        middle = len(amounts) // 2
+        median = amounts[middle] if len(amounts) % 2 else (amounts[middle - 1] + amounts[middle]) // 2
+        by_month: dict[str, int] = defaultdict(int)
+        for entry in items:
+            by_month[entry["date"][:7]] += _signed(entry)
+        result.append({
+            "channel": channel, "count": len(items), "total": _dollars(sum(amounts)),
+            "average": _dollars(sum(amounts) // len(amounts)), "median": _dollars(median),
+            "months": [{"month": month, "amount": _dollars(by_month.get(month, 0))} for month in months],
+            "groups": _money_rows(_sum_groups(items), SPEND_GROUPS),
+        })
+    shared = []
+    for group in SPEND_GROUPS:
+        person = [_signed(e) for c, e in tagged if c == "In person" and e["group"] == group]
+        online = [_signed(e) for c, e in tagged if c == "Online" and e["group"] == group]
+        if person and online:
+            shared.append({"group": group, "inPersonCount": len(person), "inPersonAverage": _dollars(sum(person) // len(person)),
+                           "onlineCount": len(online), "onlineAverage": _dollars(sum(online) // len(online))})
+    return {"from": min((e["date"] for e in spend), default=""), "to": max((e["date"] for e in spend), default=""),
+            "channels": result, "sameGroup": shared}
 
 
 def _month_end(month: str) -> str:
@@ -424,6 +492,7 @@ def build_summary(card_rows: list[dict[str, Any]], chequing_rows: list[dict[str,
             "investmentWithdrawals": _dollars(sum(e["credit"] for e in cheq if e["group"] == "Investment Withdrawal")),
         })
     summary["cashFlow"] = flows
+    summary["channels"] = spending_channels(entries, rules.get("channels", {}))
 
     credit = None
     if credit_text:

@@ -14,7 +14,7 @@ import re
 import subprocess
 from typing import Any
 
-__all__ = ["ASSUMPTIONS", "CATEGORIES", "NOT_CAPTURED", "load_time_ledger", "rap_commit_log", "time_rows"]
+__all__ = ["ALONGSIDE", "ASSUMPTIONS", "CATEGORIES", "NOT_CAPTURED", "load_time_ledger", "rap_commit_log", "time_rows"]
 
 WEEK_HOURS = 168.0
 # key: (label, value, unit, who set it)
@@ -41,11 +41,19 @@ CATEGORIES: dict[str, tuple[str, str, str]] = {
     "lifting": ("Weightlifting", "Leisure & goals", "Lifting log sets and reps × the lifting assumptions"),
     "swimming": ("Swimming", "Leisure & goals", "Swimming log metres × the swim assumption"),
     "running": ("Running", "Leisure & goals", "Logged run times + rest and warm-up assumptions"),
-    "gaming": ("Video games", "Leisure & goals", "Play sessions in the Steam log, hours as reported"),
+    "gaming": ("Video games", "Leisure & goals", "Steam's hourly playtime log, or the reported sessions on days where they are higher"),
     "whiteboard": ("Whiteboard", "Leisure & goals", "Weekly theme boards in the Workbench × the whiteboard assumption"),
     "rap": ("Rap writing and practice", "Leisure & goals", "Lyric commits in the music repository × the rap assumptions"),
 }
 BUCKETS = ("Work", "Maintenance", "Leisure & goals")
+# Measured, but shown beside the 168 hours instead of inside them: YouTube often plays while
+# cooking, eating or driving, and a voice note is usually recorded on the road.
+ALONGSIDE: dict[str, tuple[str, str]] = {
+    "youtube": ("YouTube while awake", "Watch history: each play credited the gap to the next one; plays in the sleep window left out"),
+    "youtubeLearning": ("of it STEM, business and learning", "The same plays, channels sorted into kinds of video"),
+    "voiceNotes": ("Voice notes", "Length of each recording, read from the audio file"),
+    "voiceDriving": ("of it while driving", "Recordings whose transcript talks about driving, or marked by hand"),
+}
 # What the ledger cannot see yet, and the source that would fill it.
 NOT_CAPTURED = (
     ("Commuting, driving and errands", "Maintenance", "The Time Tracker"),
@@ -53,7 +61,6 @@ NOT_CAPTURED = (
     ("Day job actual hours, overtime, and the split by project, meeting, admin and ad hoc", "Work",
      "Measured in the work time tracker; kept on the locked Deep Work page"),
     ("Website and coding work", "Leisure & goals", "The prompt log and commit times"),
-    ("YouTube, long videos and Shorts", "Leisure & goals", "Google Takeout watch history, with the sleep window removed"),
     ("Reading: manga, light novels and books", "Leisure & goals", "The Time Tracker"),
     ("Whiteboards other than the weekly theme boards", "Leisure & goals", "The Time Tracker"),
     ("Recording, mixing and mastering", "Leisure & goals", "A marker for a finished recording in the music repository"),
@@ -116,12 +123,26 @@ def _rap_hours(log: dict[str, Any]) -> dict[str, float]:
 
 
 def load_time_ledger(athletics: dict[str, Any], health: dict[str, Any], workbench: dict[str, Any],
-                     rap_log: dict[str, Any] | None = None, gaming: dict[str, Any] | None = None) -> dict[str, Any]:
+                     rap_log: dict[str, Any] | None = None, gaming: dict[str, Any] | None = None,
+                     youtube: dict[str, Any] | None = None, voice: dict[str, Any] | None = None) -> dict[str, Any]:
     """Whole Monday-to-Sunday weeks covered by the sleep log, with hours per category for each day and week."""
     value = lambda key: ASSUMPTIONS[key][1]
     daily: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
+    beside: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
+    reported: dict[str, float] = defaultdict(float)
+    measured: dict[str, float] = defaultdict(float)
     for session in (gaming or {}).get("sessions", []):
-        daily[session["date"]]["gaming"] += float(session["hours"])
+        reported[session["date"]] += float(session["hours"])
+    for entry in ((gaming or {}).get("measured") or {}).get("days", []):
+        measured[entry["date"]] += float(entry["hours"])
+    for day in set(reported) | set(measured):
+        daily[day]["gaming"] += max(reported[day], measured[day])
+    for day in (youtube or {}).get("days", []):
+        beside[day["date"]]["youtube"] += day.get("hours", 0.0)
+        beside[day["date"]]["youtubeLearning"] += day.get("learning", 0.0)
+    for day in (voice or {}).get("days", []):
+        beside[day["date"]]["voiceNotes"] += day["minutes"] / 60.0
+        beside[day["date"]]["voiceDriving"] += day["drivingMinutes"] / 60.0
     for board in workbench.get("whiteboardThemes", []):
         try:
             drawn = date.fromisoformat(str(board.get("weekOf", ""))) - timedelta(days=1)
@@ -158,6 +179,7 @@ def load_time_ledger(athletics: dict[str, Any], health: dict[str, Any], workbenc
         monday = first + timedelta(days=(7 - first.weekday()) % 7)
         while monday + timedelta(days=6) <= last:
             totals: dict[str, float] = defaultdict(float)
+            extra: dict[str, float] = defaultdict(float)
             logged_nights = 0
             for offset in range(7):
                 current = monday + timedelta(days=offset)
@@ -168,13 +190,17 @@ def load_time_ledger(athletics: dict[str, Any], health: dict[str, Any], workbenc
                 logged_nights += "sleep" in row
                 for key, hours in row.items():
                     totals[key] += hours
+                for key in ALONGSIDE:
+                    extra[key] += beside.get(iso, {}).get(key, 0.0)
                 days.append({"date": iso, "weekday": f"{current:%a}",
-                             **{key: round(row.get(key, 0.0), 2) for key in CATEGORIES}})
+                             **{key: round(row.get(key, 0.0), 2) for key in CATEGORIES},
+                             **{key: round(beside.get(iso, {}).get(key, 0.0), 2) for key in ALONGSIDE}})
             hours = {key: round(totals.get(key, 0.0), 1) for key in CATEGORIES}
             buckets = {bucket: round(sum(h for key, h in hours.items() if CATEGORIES[key][1] == bucket), 1) for bucket in BUCKETS}
             captured = round(sum(buckets.values()), 1)
             weeks.append({"weekOf": monday.isoformat(), "hours": hours, "buckets": buckets, "captured": captured,
-                          "notCaptured": round(WEEK_HOURS - captured, 1), "nightsLogged": logged_nights})
+                          "notCaptured": round(WEEK_HOURS - captured, 1), "nightsLogged": logged_nights,
+                          "alongside": {key: round(extra[key], 1) for key in ALONGSIDE}})
             monday += timedelta(days=7)
     count = len(weeks) or 1
     average = {key: round(sum(w["hours"][key] for w in weeks) / count, 1) for key in CATEGORIES}
@@ -183,9 +209,11 @@ def load_time_ledger(athletics: dict[str, Any], health: dict[str, Any], workbenc
     return {
         "weeks": weeks, "days": days,
         "average": {"hours": average, "buckets": average_buckets, "captured": captured,
-                    "notCaptured": round(WEEK_HOURS - captured, 1) if weeks else WEEK_HOURS},
+                    "notCaptured": round(WEEK_HOURS - captured, 1) if weeks else WEEK_HOURS,
+                    "alongside": {key: round(sum(w["alongside"][key] for w in weeks) / count, 1) for key in ALONGSIDE}},
         "firstDate": days[0]["date"] if days else "", "lastDate": days[-1]["date"] if days else "",
         "categories": [{"key": key, "label": label, "bucket": bucket, "basis": basis} for key, (label, bucket, basis) in CATEGORIES.items()],
+        "alongside": [{"key": key, "label": label, "basis": basis} for key, (label, basis) in ALONGSIDE.items()],
         "assumptions": [{"key": key, "label": label, "value": number, "unit": unit, "setBy": who}
                         for key, (label, number, unit, who) in ASSUMPTIONS.items()],
         "notCaptured": [{"activity": activity, "bucket": bucket, "plannedSource": source} for activity, bucket, source in NOT_CAPTURED],
@@ -195,5 +223,6 @@ def load_time_ledger(athletics: dict[str, Any], health: dict[str, Any], workbenc
 
 def time_rows(ledger: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
     weeks = [{"weekOf": w["weekOf"], **w["hours"], **{f"bucket {b}": h for b, h in w["buckets"].items()},
-              "captured": w["captured"], "notCaptured": w["notCaptured"], "nightsLogged": w["nightsLogged"]} for w in ledger["weeks"]]
+              "captured": w["captured"], "notCaptured": w["notCaptured"], "nightsLogged": w["nightsLogged"],
+              **{f"alongside {k}": h for k, h in w.get("alongside", {}).items()}} for w in ledger["weeks"]]
     return {"time-ledger-weeks": weeks, "time-ledger-days": ledger["days"], "time-ledger-assumptions": ledger["assumptions"]}
