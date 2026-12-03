@@ -492,11 +492,11 @@
       "defaultEmail": "l2mcgrat@uwaterloo.ca",
       "extraEmails": "",
       "smsEnabled": 1,
-      "remindersEnabled": 1,
-      "status": "active",
-      "completedOn": null,
-      "hoursSpent": 0.0,
-      "updatedAt": "2026-11-28T15:25:00Z"
+      "remindersEnabled": 0,
+      "status": "completed",
+      "completedOn": "2026-12-03",
+      "hoursSpent": 1.0,
+      "updatedAt": "2026-12-03T19:00:14Z"
     },
     {
       "id": "RB-02",
