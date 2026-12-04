@@ -368,7 +368,7 @@ def _repair_line(key: str, line: str, prev_nonempty: str) -> str:
                 tok = token.strip().rstrip(".")
                 if not tok:
                     continue
-                if m := re.fullmatch(r"(\d+)\s*[xX*]\s*(\d+(?:\.\d+)?)\s*(?:lbs?|lb)?", tok, re.I):
+                if m := re.fullmatch(r"(\d+)\s*[xX*]\s*(\d+(?:\.\d+)?)\s*(?:[lkb]bs?|lb)?", tok, re.I):
                     parts.append(f"{m[1]}x{m[2]}lbs")
                 elif m := re.fullmatch(r"(\d+)\s*[xX*]\s*(?:bw|bodyweight)", tok, re.I):
                     parts.append(f"{m[1]}xBodyweight")
@@ -461,7 +461,7 @@ def repair_log_text(key: str, text: str) -> tuple[str, list[dict]]:
         if not s_line:
             out.append("")
             continue
-        if _MONTH_BANNER.fullmatch(s_line) or (key == "running" and re.fullmatch(r"1KM\s+Interval\s+Training.*", s_line, re.I)):
+        if _MONTH_BANNER.fullmatch(s_line) or (key == "running" and re.fullmatch(r"1KM\s+Interval\s+Training.*", s_line, re.I)) or (key == "smash_series" and re.fullmatch(r"Liam|Owen", s_line, re.I)):
             changes.append({"line": number, "before": s_line, "after": "", "method": "rule-month-heading"})
             continue
         if number == 1 or (prev_nonempty == "" and s_line == spec.header):

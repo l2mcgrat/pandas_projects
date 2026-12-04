@@ -53,12 +53,12 @@ class ParserTests(unittest.TestCase):
 
     def test_swimming_totals_and_weeks(self):
         swim = self.data["swimming"]
-        self.assertEqual(swim["summary"]["sessions"], 40)
-        self.assertEqual(swim["summary"]["yardSessions"], 22)
+        self.assertEqual(swim["summary"]["sessions"], 42)
+        self.assertEqual(swim["summary"]["yardSessions"], 23)
         first = swim["sessions"][0]  # 1600 yd → 1463 m
         self.assertEqual((first["distance"], first["unit"], first["meters"]), (1600, "y", 1463))
         self.assertEqual(next(s for s in swim["sessions"] if s["date"] == "2026-10-14")["meters"], 2000)  # Oct 14 logged in metres
-        self.assertEqual(swim["sessions"][-1]["meters"], 1829)  # Nov 24 logged as 2000 yd
+        self.assertEqual(swim["sessions"][-1]["meters"], 1829)  # Dec 3 logged as 2000 yd
         self.assertEqual(sum(week["meters"] for week in swim["weeks"]), swim["summary"]["meters"])
         # Oct 10 freeform: 650 + 3×450 = 2000, four sets, strokes from the words.
         mixed = next(s for s in swim["sessions"] if s["date"] == "2026-10-10")
@@ -79,8 +79,8 @@ class ParserTests(unittest.TestCase):
         assisted = next(e for e in lift["exercises"] if e["name"] == "Assisted Pullups")
         self.assertEqual(assisted["kind"], "assisted")
         self.assertNotIn("change", assisted)
-        self.assertEqual(lift["summary"]["sessions"], 32)
-        self.assertEqual(lift["summary"]["splits"], {"Chest": 9, "Back": 14, "Shoulders": 9})
+        self.assertEqual(lift["summary"]["sessions"], 37)
+        self.assertEqual(lift["summary"]["splits"], {"Chest": 11, "Back": 16, "Shoulders": 10})
 
     def test_new_set_formats_are_kept_or_excluded_with_reasons(self):
         lift = self.data["weightlifting"]
@@ -133,12 +133,12 @@ class ParserTests(unittest.TestCase):
 
     def test_smash_series_1v1_history_and_next_smash_mains_scoring(self):
         smash = load_smash_series(ROOT)
-        self.assertEqual(smash["summary"]["matches"], 113)
-        self.assertEqual(smash["summary"]["wins"], 78)
-        self.assertEqual(smash["summary"]["losses"], 35)
-        self.assertEqual(smash["summary"]["seriesCount"], 11)
-        self.assertEqual(smash["summary"]["seriesWins"], 10)
-        self.assertEqual(smash["summary"]["seriesTies"], 1)
+        self.assertEqual(smash["summary"]["matches"], 186)
+        self.assertEqual(smash["summary"]["wins"], 127)
+        self.assertEqual(smash["summary"]["losses"], 59)
+        self.assertEqual(smash["summary"]["seriesCount"], 18)
+        self.assertEqual(smash["summary"]["seriesWins"], 16)
+        self.assertEqual(smash["summary"]["seriesTies"], 2)
         body = smash_series_body(smash)
         soup = BeautifulSoup(body, "html.parser")
         self.assertIsNotNone(soup.select_one("#smash-series-table"))
@@ -168,7 +168,7 @@ class ParserTests(unittest.TestCase):
             for path in SOURCES.values():
                 (root / path).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(ROOT / path, root / path)
-            self.assertEqual(load_athletics(root)["swimming"]["summary"]["sessions"], 40)
+            self.assertEqual(load_athletics(root)["swimming"]["summary"]["sessions"], 42)
             copy = root / EARLIER_COPIES["swimming"]
             copy.parent.mkdir(parents=True)
             copy.write_text((ROOT / SOURCES["swimming"]).read_text(encoding="utf-8") + "\n(10/16/2026) - 400m - 1x400 of Free\n", encoding="utf-8")
