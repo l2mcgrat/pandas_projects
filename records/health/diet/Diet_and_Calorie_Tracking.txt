@@ -905,10 +905,18 @@ Net Expenditure - 223cal loss
 12/8/2026
 
 
-Breakfast - 74/15/67g Oikos 2% Vanilla Greek Yogurt (850g, 35% Less Sugar), 62/15/25g Everything Bagel Bacon Egg & Tomato (No Butter)
-Lunch - 74/15/67g Oikos 2% Vanilla Greek Yogurt (850g, 35% Less Sugar), 62/15/25g Everything Bagel Bacon Egg & Tomato (No Butter)
+Breakfast - 3/1/28g Protein Powder, 74/15/67g Oikos 2% Vanilla Greek Yogurt (850g, 35% Less Sugar), 62/15/25g Everything Bagel Bacon Egg & Tomato (No Butter)
+Lunch - 3/1/28g Protein Powder, 74/15/67g Oikos 2% Vanilla Greek Yogurt (850g, 35% Less Sugar), 62/15/25g Everything Bagel Bacon Egg & Tomato (No Butter)
 Dinner - 94/78/150g Full Large Osmows Chicken Shawarma Plate (Medium Sauce, +$7 Extra Chicken)
 Snacks - Nothing
 Total Expenditure - 4220cals (9k steps, 5hr standing desk, 4000y swim)
-Total Consumption - 2860cals - 230/108/242g
-Net Expenditure - 1360cal loss
+Total Consumption - 2993cals - 233/109/270g
+Net Expenditure - 1227cal loss
+12/9/2026
+Breakfast - 3/1/28g Protein Powder, 74/15/67g Oikos 2% Vanilla Greek Yogurt (850g, 35% Less Sugar), 62/15/25g Everything Bagel Bacon Egg & Tomato (No Butter), 3/9/3g 1 Kirkland Roasted Seaweed Pack (17g)
+Lunch - Nothing
+Dinner - 193/31/120g Fried Rice (1 Packed Tupperware - Scallop/Egg Batch)
+Snacks - Nothing
+Total Expenditure - 3030cals (10k steps, 4hr standing desk)
+Total Consumption - 2951cals - 335/71/243g
+Net Expenditure - 79cal loss
